@@ -90,7 +90,7 @@ class Link(tk.Label):
 
 
 REPEAT_MS = 700
-"""Key presses this close together count as one held key. Most keyboards wait 500 ms or less before they repeat a key."""
+"""Key presses this close together count as one, as when a key is held down."""
 
 
 def make_pressable(widget: tk.Label, press: Callable[[], object]) -> None:
