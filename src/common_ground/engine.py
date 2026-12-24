@@ -44,9 +44,14 @@ class SimilarArtist:
     score: float
 
 
+def plain_punctuation(text: str) -> str:
+    """People and search boxes use the keyboard's own quotes and hyphens."""
+    return text.translate(_PUNCTUATION)
+
+
 def normalise(text: str) -> str:
     """Services and people spell one name differently, so compare names in this form."""
-    plain = _LATIN_ACCENTS.sub("", unicodedata.normalize("NFKD", text)).translate(_PUNCTUATION)
+    plain = plain_punctuation(_LATIN_ACCENTS.sub("", unicodedata.normalize("NFKD", text)))
     return " ".join(plain.casefold().split())
 
 

@@ -181,8 +181,8 @@ class App:
         self._draw_message(Job.SAVE, self.save_message, NIGHT_TEXT, NIGHT_ERROR)
 
     def _draw_job(self, job: Job, button: Button, text: str) -> None:
-        """While the browser is open, the button that started the job can cancel it."""
-        if self.state.in_browser and self.state.job is job:
+        """The button that started the job can cancel it."""
+        if self.state.can_cancel and self.state.job is job:
             button.show("Cancel", enabled=True)
         else:
             button.show(text, enabled=not self.state.busy)

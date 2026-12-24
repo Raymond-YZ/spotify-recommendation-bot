@@ -36,7 +36,9 @@ class SettingsDialog(tk.Toplevel):
         self._form.pack(fill="x", padx=theme.px(24), pady=theme.px(20))
         self._build_intro()
         self.client_id = self._build_spotify(current.client_id)
-        self._lock_environment_keys()
+        if settings.client_id_from_environment():
+            variable = settings.CLIENT_ID_VARIABLE
+            self.client_id.lock(f"Set by the environment variable {variable}.")
 
         self.bind("<Escape>", lambda _: self.destroy())
         self.bind("<Return>", lambda _: self._save())
@@ -49,7 +51,7 @@ class SettingsDialog(tk.Toplevel):
         Text(self._form, "Settings", self._theme.title).pack(fill="x")
         self._paragraph("Common Ground needs a Client ID of your own. It stays on this computer.")
 
-    def _build_spotify(self, value: str) -> "KeyField":
+    def _build_spotify(self, value: str) -> "LabelledField":
         self._section("Spotify")
         self._paragraph("You need Spotify Premium to get a Client ID.")
         self._paragraph("1. Open the dashboard, log in and create an app.")
@@ -57,7 +59,9 @@ class SettingsDialog(tk.Toplevel):
         self._paragraph("2. Give the app this redirect URI, and choose Web API.")
         self._build_redirect_uri()
         self._paragraph("3. Copy the app's Client ID and paste it here.")
-        return self._key_field("Client ID", value)
+        field = LabelledField(self._form, self._theme, "Client ID", value)
+        field.pack(fill="x", pady=(self._theme.px(10), 0))
+        return field
 
     def _build_redirect_uri(self) -> None:
         row = tk.Frame(self._form, background=SNOW)
@@ -91,16 +95,6 @@ class SettingsDialog(tk.Toplevel):
     def _link(self, text: str, url: str) -> None:
         link = Link(self._form, self._theme, text, lambda: self._open_url(url))
         link.pack(anchor="w", padx=self._theme.px(10))
-
-    def _key_field(self, label: str, value: str) -> "KeyField":
-        field = KeyField(self._form, self._theme, label, value)
-        field.pack(fill="x", pady=(self._theme.px(10), 0))
-        return field
-
-    def _lock_environment_keys(self) -> None:
-        for name in settings.set_by_environment():
-            field: KeyField = getattr(self, name)
-            field.lock(f"Set by the environment variable {settings.ENVIRONMENT[name]}.")
 
     def _copy_redirect_uri(self) -> None:
         self.clipboard_clear()
@@ -139,7 +133,7 @@ class SettingsDialog(tk.Toplevel):
         self.geometry(f"{width}x{height}+{max(0, x)}+{max(0, root.winfo_rooty())}")
 
 
-class KeyField(tk.Frame):
+class LabelledField(tk.Frame):
     """A label, a field, and room for what is wrong with it."""
 
     def __init__(self, parent: tk.Misc, theme: Theme, label: str, value: str) -> None:

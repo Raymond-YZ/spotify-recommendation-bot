@@ -18,8 +18,7 @@ def config_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Keep tests away from the real settings of whoever runs them."""
     monkeypatch.setattr(settings, "config_dir", lambda: tmp_path / "config")
     monkeypatch.setattr("common_ground.desktop.auth.config_dir", lambda: tmp_path / "config")
-    for variable in settings.ENVIRONMENT.values():
-        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.delenv(settings.CLIENT_ID_VARIABLE, raising=False)
     return tmp_path / "config"
 
 

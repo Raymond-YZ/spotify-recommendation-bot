@@ -65,7 +65,7 @@ def test_environment_wins_over_the_file(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("SPOTIFY_CLIENT_ID", "from environment")
 
     assert settings.load() == Settings("from environment")
-    assert settings.set_by_environment() == {"client_id"}
+    assert settings.client_id_from_environment() == "from environment"
 
 
 def test_saving_keeps_environment_values_out_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:

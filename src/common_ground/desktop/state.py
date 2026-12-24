@@ -47,6 +47,11 @@ class State:
         return self.job is not None
 
     @property
+    def can_cancel(self) -> bool:
+        """Not while saving, as that could leave half a playlist, unless it is still signing in."""
+        return self.in_browser or self.job in (Job.BUILD, Job.SHUFFLE)
+
+    @property
     def can_save(self) -> bool:
         """False while saving and once saved, so that one list cannot be saved twice."""
         return self.playlist is not None and self.saved_url is None and not self.busy

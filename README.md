@@ -19,7 +19,7 @@ The app asks for a free Spotify Client ID the first time it runs. It stays on yo
 
 Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with the redirect URI `http://127.0.0.1:8888/callback`, choose **Web API**, and copy its Client ID. Spotify requires Premium for this. You don't need the Client Secret.
 
-Finding similar artists needs no key. ListenBrainz allows one request a second, so a playlist from five artists takes a few seconds longer than one from a single artist.
+Finding similar artists needs no key. The app looks your artists up in [MusicBrainz](https://musicbrainz.org), then asks its sister project ListenBrainz who is played alongside them. ListenBrainz allows one request a second, so a playlist from five artists takes a few seconds longer than one from a single artist.
 
 ## How it works
 
@@ -27,7 +27,7 @@ Finding similar artists needs no key. ListenBrainz allows one request a second, 
 | --- | --- |
 | [`engine.py`](src/common_ground/engine.py) | Ranks similar artists and chooses the 12 tracks. Pure functions with no network calls. |
 | [`playlist.py`](src/common_ground/playlist.py) | Looks up the artists and tracks at the same time, then hands them to the engine. |
-| [`spotify.py`](src/common_ground/spotify.py), [`listenbrainz.py`](src/common_ground/listenbrainz.py) | Talk to the two services, and turn their failures into messages a person can act on. |
+| [`spotify.py`](src/common_ground/spotify.py), [`listenbrainz.py`](src/common_ground/listenbrainz.py) | Talk to Spotify, MusicBrainz and ListenBrainz, and turn their failures into messages a person can act on. |
 | [`desktop/`](src/common_ground/desktop) | The tkinter window. Sign-in uses PKCE, so the app contains no secret, and requests run in the background so the window never freezes. |
 
 Everything outside `desktop/` depends only on `httpx`, so the same engine can run on a server.
@@ -44,8 +44,8 @@ uv run ruff check .
 uv run mypy --strict src
 ```
 
-The tests use made-up replies from both services, so they need no keys. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
+The tests use made-up replies, so they need no internet connection and no Client ID. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
 
 To release, set the version with `uv version 2.0.1`, commit `pyproject.toml` and `uv.lock`, and push a matching tag, such as `v2.0.1`. GitHub Actions runs the tests, builds both apps and publishes them.
 
-Common Ground isn't made or endorsed by Spotify or ListenBrainz.
+Common Ground isn't made or endorsed by Spotify, MusicBrainz or ListenBrainz.

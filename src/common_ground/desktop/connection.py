@@ -6,7 +6,7 @@ from typing import Protocol
 
 import httpx
 
-from common_ground.listenbrainz import ListenBrainzClient, Matches
+from common_ground.listenbrainz import History, ListenBrainzClient
 from common_ground.models import Playlist, SignInNeededError
 from common_ground.playlist import build_playlist, playlist_description, playlist_name
 from common_ground.spotify import SpotifyClient
@@ -27,11 +27,11 @@ class Connection:
     ) -> None:
         self._sign_in = sign_in
         self._transport = transport
-        self._similar: dict[str, Matches] = {}
+        self._history = History()
 
     async def build(self, names: Sequence[str], just_shown: Collection[str]) -> Playlist:
         async def build(http: httpx.AsyncClient, spotify: SpotifyClient) -> Playlist:
-            listenbrainz = ListenBrainzClient(http, self._similar)
+            listenbrainz = ListenBrainzClient(http, self._history)
             return await build_playlist(
                 names, spotify, listenbrainz, rng=random.Random(), just_shown=just_shown
             )

@@ -150,6 +150,16 @@ async def test_tracks_by_keeps_quotes_out_of_the_query() -> None:
     assert requests[0].url.params["q"] == 'artist:"Weird Al Yankovic"'
 
 
+async def test_tracks_by_searches_with_plain_punctuation() -> None:
+    name = "Guns N\N{RIGHT SINGLE QUOTATION MARK} Roses"
+    spotify, requests = answering(
+        found("tracks", track_item("t1", "Patience", ("1", "Guns N' Roses")))
+    )
+
+    assert len(await spotify.tracks_by(name)) == 1
+    assert requests[0].url.params["q"] == 'artist:"Guns N\' Roses"'
+
+
 async def test_tracks_by_names_the_wanted_artist_when_featured() -> None:
     spotify, _ = answering(
         found("tracks", track_item("t1", "Telephone", ("1", "Lady Gaga"), ("2", "Beyoncé")))

@@ -18,6 +18,8 @@ from common_ground.spotify import SpotifyClient
 MAX_ARTISTS = 5
 _SIMILAR_ARTISTS = 10
 """Enough to fill their half of the playlist, with spares so that shuffling changes it."""
+_ROUNDS = 3
+"""How many times that many artists to try, at most."""
 _AT_ONCE = 4
 """Quick, without setting off Spotify's rate limit."""
 _NAME_LIMIT = 100
@@ -51,8 +53,18 @@ async def build_playlist(
     async def picks_near(artist: SimilarArtist) -> list[Pick]:
         return [Pick(track, artist.near) for track in await spotify.tracks_by(artist.name)]
 
+    async def similar_picks() -> list[list[Pick]]:
+        """Some artists have no tracks under the name we know, so the next ones take their place."""
+        waiting = select_neighbours(ranked, _SIMILAR_ARTISTS * _ROUNDS)
+        found: list[list[Pick]] = []
+        while waiting and len(found) < _SIMILAR_ARTISTS:
+            missing = _SIMILAR_ARTISTS - len(found)
+            found += filter(None, await _run_all(picks_near, waiting[:missing]))
+            waiting = waiting[missing:]
+        return found
+
     typed = await _run_all(picks_by, artists)
-    similar = await _run_all(picks_near, select_neighbours(ranked, _SIMILAR_ARTISTS))
+    similar = await similar_picks()
     picks = choose_picks(_flatten(typed), _flatten(similar), rng=rng, just_shown=just_shown)
     if not picks:
         raise CommonGroundError("Spotify has no tracks for these artists. Try other artists.")

@@ -80,20 +80,34 @@ def test_a_playlist_is_saved_once_and_then_opened(driver: Driver) -> None:
     assert driver.opened == [FakeConnection.SAVED_URL]
 
 
-def test_everything_is_disabled_while_working(driver: Driver) -> None:
+def test_only_cancel_can_be_pressed_while_working(driver: Driver) -> None:
     driver.build()
     driver.connection.stuck = True
     driver.app.shuffle_button.invoke()
-    driver.root.update()
 
-    controls = (
+    others = (
         driver.app.artists,
         driver.app.build_button,
-        driver.app.shuffle_button,
         driver.app.save_button,
         driver.app.settings_button,
     )
-    assert {str(control.cget("state")) for control in controls} == {"disabled"}
+    assert {str(control.cget("state")) for control in others} == {"disabled"}
+    assert driver.app.shuffle_button.cget("text") == "Cancel"
+
+    driver.app.shuffle_button.invoke()
+
+    assert not driver.app.state.busy
+    assert driver.app.shuffle_button.cget("text") == "Shuffle again"
+    assert len(driver.app.track_list.links) == 12, "The list stays"
+
+
+def test_saving_cannot_be_cancelled_halfway(driver: Driver) -> None:
+    driver.build()
+    driver.connection.stuck = True
+    driver.app.save_button.invoke()
+
+    assert driver.app.save_button.cget("text") == "Save to Spotify"
+    assert str(driver.app.save_button.cget("state")) == "disabled"
 
 
 def test_sign_in_can_be_cancelled(driver: Driver) -> None:

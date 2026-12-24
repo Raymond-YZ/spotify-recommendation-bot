@@ -10,7 +10,7 @@ from pathlib import Path
 
 APP_FOLDER = "Common Ground"
 FILE_NAME = "settings.json"
-ENVIRONMENT = {"client_id": "SPOTIFY_CLIENT_ID"}
+CLIENT_ID_VARIABLE = "SPOTIFY_CLIENT_ID"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,21 +39,18 @@ def config_dir() -> Path:
 
 
 def load() -> Settings:
-    """Read the settings. Environment variables win, so developers need no file."""
-    values = _read_file() | _read_environment()
-    return Settings(**values)
+    """Read the settings. The environment variable wins, so developers need no file."""
+    return Settings(client_id_from_environment() or _read_file().client_id)
 
 
 def save(settings: Settings) -> None:
-    """Write the settings, but never copy a key from the environment into the file."""
-    in_file = _read_file()
-    kept = {name: in_file.get(name, "") for name in set_by_environment()}
-    write_private(config_dir() / FILE_NAME, json.dumps(asdict(settings) | kept, indent=2))
+    """Write the settings, unless they come from the environment and so can't be changed here."""
+    if not client_id_from_environment():
+        write_private(config_dir() / FILE_NAME, json.dumps(asdict(settings), indent=2))
 
 
-def set_by_environment() -> set[str]:
-    """The names of the settings that a saved file cannot change."""
-    return set(_read_environment())
+def client_id_from_environment() -> str:
+    return os.environ.get(CLIENT_ID_VARIABLE, "")
 
 
 def write_private(path: Path, text: str) -> None:
@@ -69,15 +66,10 @@ def write_private(path: Path, text: str) -> None:
         raise
 
 
-def _read_file() -> dict[str, str]:
+def _read_file() -> Settings:
     try:
         content = json.loads((config_dir() / FILE_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
-    if not isinstance(content, dict):
-        return {}
-    return {name: value for name in ENVIRONMENT if isinstance(value := content.get(name), str)}
-
-
-def _read_environment() -> dict[str, str]:
-    return {name: value for name, key in ENVIRONMENT.items() if (value := os.environ.get(key))}
+        return Settings()
+    client_id = content.get("client_id") if isinstance(content, dict) else None
+    return Settings(client_id) if isinstance(client_id, str) else Settings()

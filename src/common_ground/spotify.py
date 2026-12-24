@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from common_ground.engine import normalise
+from common_ground.engine import normalise, plain_punctuation
 from common_ground.models import (
     Artist,
     ArtistNotFoundError,
@@ -50,7 +50,7 @@ class SpotifyClient:
         Without an id, the artist's name must match exactly.
         """
         # Spotify has no way to escape a quote inside a quoted search.
-        quoted = " ".join(name.replace('"', " ").split())
+        quoted = " ".join(plain_punctuation(name).replace('"', " ").split())
         tracks: list[Track] = []
         for page in range(pages):
             answer = await self._search("track", f'artist:"{quoted}"', page)

@@ -205,6 +205,16 @@ async def test_similar_artists_without_tracks_leave_room_for_typed_ones() -> Non
     assert Counter(pick.track.artist for pick in playlist.picks) == {"A": 6, "B": 6}
 
 
+async def test_the_next_similar_artists_replace_those_without_tracks() -> None:
+    near = neighbours("Near ", 25)
+    music = FakeMusic({"A": near}, without_tracks=tuple(near[:12]))
+
+    playlist = await build(music, "A")
+
+    assert sum(bool(pick.near) for pick in playlist.picks) == 6
+    assert sorted(set(music.track_searches) - {"A"}) == near[:22]
+
+
 async def test_says_so_when_there_are_no_tracks_at_all() -> None:
     with pytest.raises(CommonGroundError):
         await build(FakeMusic({"A": ["X"]}, without_tracks=("A", "X")), "A")
