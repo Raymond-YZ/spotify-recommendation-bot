@@ -42,9 +42,9 @@ class SettingsDialog(tk.Toplevel):
 
         self.bind("<Escape>", lambda _: self.destroy())
         self.bind("<Return>", lambda _: self._save())
-        self._place(root)
         # tkinter refuses to make a window modal before it is on the screen.
         self.bind("<Map>", lambda _: self.grab_set())
+        self._place(root)
         self.client_id.entry.focus_set()
 
     def _build_intro(self) -> None:

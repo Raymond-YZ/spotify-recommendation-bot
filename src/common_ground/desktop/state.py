@@ -104,12 +104,13 @@ def track_ids(playlist: Playlist) -> frozenset[str]:
 
 
 def parse_artists(typed: str) -> tuple[str, ...]:
-    """Split the field at its commas. Quotes keep a name such as "Tyler, The Creator" whole."""
-    straight = typed.replace("“", '"').replace("”", '"').replace("\n", " ")
+    """Split at commas and line breaks. Quotes keep a name like "Tyler, The Creator" whole."""
+    one_line = " ".join(",".join(typed.splitlines()).split())
+    straight = one_line.replace("“", '"').replace("”", '"')
     [parts] = csv.reader([straight], skipinitialspace=True) if straight else [[]]
     unique: dict[str, str] = {}
     for part in parts:
-        if name := " ".join(part.split()):
+        if name := part.strip():
             unique.setdefault(name.casefold(), name)
     if not unique:
         raise CommonGroundError("Type at least one artist.")

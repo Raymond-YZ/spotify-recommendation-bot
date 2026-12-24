@@ -21,9 +21,15 @@ class TokenSource(Protocol):
 
 
 class Connection:
-    def __init__(self, settings: Settings, sign_in: TokenSource) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        sign_in: TokenSource,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
         self._settings = settings
         self._sign_in = sign_in
+        self._transport = transport
 
     async def build(self, names: Sequence[str], just_shown: Collection[str]) -> Playlist:
         async def build(http: httpx.AsyncClient, spotify: SpotifyClient) -> Playlist:
@@ -48,7 +54,7 @@ class Connection:
         self, call: Callable[[httpx.AsyncClient, SpotifyClient], Awaitable[T]]
     ) -> T:
         """Make a call, and once more after a new sign-in if Spotify refuses the token."""
-        async with httpx.AsyncClient(timeout=TIMEOUT_S) as http:
+        async with httpx.AsyncClient(timeout=TIMEOUT_S, transport=self._transport) as http:
             spotify = SpotifyClient(http, self._sign_in.get_token)
 
             async def attempt() -> T:

@@ -9,44 +9,30 @@ import pytest
 
 from common_ground.desktop import auth, settings
 from common_ground.desktop.__main__ import main
-from common_ground.desktop.app import App
 from common_ground.desktop.settings import Settings
-from common_ground.desktop.settings_dialog import SettingsDialog
 from common_ground.models import ServiceError
 
 from .samples import FakeConnection
+from .window import Window, dialogs, texts
 
 
-class Driver:
-    """Uses the window the way a person does."""
+class Driver(Window):
+    """The window, joined to a stand-in for the connection."""
 
     def __init__(self, root: tk.Tk) -> None:
-        self.root = root
         self.connection = FakeConnection()
-        self.opened: list[str] = []
         self.on_waiting: Callable[[bool], None] = lambda waiting: None
-        self.app = App(root, settings.load(), self.connect, open_url=self.opened.append)
-        root.update()
+        super().__init__(root, self.connect)
 
     def connect(self, settings: Settings, on_waiting: Callable[[bool], None]) -> FakeConnection:
         self.on_waiting = on_waiting
         return self.connection
 
-    def wait_until(self, done: Callable[[], bool]) -> None:
-        deadline = time.monotonic() + 3
-        while not done():
-            assert time.monotonic() < deadline, "The window did not get there in time"
-            self.root.update()
-            time.sleep(0.005)
 
-    def build(self, typed: str = "Etta Corvane") -> None:
-        self.app.artists.delete(0, "end")
-        self.app.artists.insert(0, typed)
-        self.app.build_button.invoke()
-        self.settle()
-
-    def settle(self) -> None:
-        self.wait_until(lambda: not self.app.state.busy)
+def click(widget: tk.Misc, at_ms: int) -> None:
+    """Click near the right edge, which stays in place when the text of a button changes."""
+    for event in ("<Button-1>", "<ButtonRelease-1>"):
+        widget.event_generate(event, x=widget.winfo_width() - 9, y=9, time=at_ms)
 
 
 @pytest.fixture
@@ -55,15 +41,6 @@ def driver(root: tk.Tk, config_folder: Path) -> Iterator[Driver]:
     driver = Driver(root)
     yield driver
     driver.app.close()
-
-
-def texts(widget: tk.Misc) -> list[str]:
-    own = [str(widget.cget("text"))] if isinstance(widget, tk.Label) else []
-    return own + [text for child in widget.winfo_children() for text in texts(child)]
-
-
-def dialogs(root: tk.Tk) -> list[SettingsDialog]:
-    return [child for child in root.winfo_children() if isinstance(child, SettingsDialog)]
 
 
 def test_enter_builds_a_playlist_and_shows_every_track(driver: Driver) -> None:
@@ -133,6 +110,20 @@ def test_sign_in_can_be_cancelled(driver: Driver) -> None:
     assert driver.app.build_button.cget("text") == "Build playlist"
 
 
+def test_a_double_click_does_not_cancel_the_sign_in_it_started(driver: Driver) -> None:
+    driver.connection.stuck = True
+    driver.app.artists.insert(0, "Etta Corvane")
+    click(driver.app.build_button, at_ms=1000)
+    driver.on_waiting(True)
+    driver.wait_until(lambda: driver.app.state.in_browser)
+
+    click(driver.app.build_button, at_ms=1200)
+    assert driver.app.state.in_browser
+
+    click(driver.app.build_button, at_ms=3000)
+    assert not driver.app.state.busy
+
+
 def test_an_error_is_shown_next_to_what_failed(driver: Driver) -> None:
     driver.build()
     driver.connection.error = ServiceError("Couldn't reach Spotify.")
@@ -182,6 +173,58 @@ def test_first_run_asks_for_the_keys(root: tk.Tk, config_folder: Path) -> None:
     assert settings.load() == Settings("client", "key")
     assert dialogs(root) == []
     driver.app.close()
+
+
+def test_building_without_keys_asks_for_them(root: tk.Tk, config_folder: Path) -> None:
+    driver = Driver(root)
+    dialogs(root)[0].destroy()
+
+    driver.build()
+
+    assert driver.app.build_message.cget("text") == "Add your two keys in Settings first."
+    assert len(dialogs(root)) == 1
+    assert driver.connection.built == []
+    driver.app.close()
+
+
+def test_settings_that_cannot_be_saved_are_explained(driver: Driver, config_folder: Path) -> None:
+    (config_folder / "settings.json").unlink()
+    config_folder.rmdir()
+    config_folder.write_text("A file is in the way of the folder")
+    driver.app.settings_button.invoke()
+    [dialog] = dialogs(driver.root)
+    dialog.save_button.invoke()
+
+    assert f"Couldn't save to {config_folder}." in texts(dialog)
+
+
+def test_the_first_settings_window_opens_over_the_app(root: tk.Tk, config_folder: Path) -> None:
+    driver = Driver(root)
+    driver.wait_until(lambda: bool(dialogs(root)))
+    [dialog] = dialogs(root)
+    driver.wait_until(dialog.winfo_viewable)
+
+    app_middle = root.winfo_rootx() + root.winfo_width() // 2
+    assert abs(dialog.winfo_rootx() + dialog.winfo_width() // 2 - app_middle) <= 1
+    driver.app.close()
+
+
+def test_the_app_cannot_be_used_behind_the_settings(driver: Driver) -> None:
+    driver.app.settings_button.invoke()
+    [dialog] = dialogs(driver.root)
+
+    driver.wait_until(lambda: driver.root.grab_current() is dialog)
+
+
+def test_settings_open_only_once(driver: Driver) -> None:
+    driver.app.settings_button.invoke()
+    driver.app.settings_button.invoke()
+    [dialog] = dialogs(driver.root)
+
+    dialog.destroy()
+    driver.app.settings_button.invoke()
+
+    assert len(dialogs(driver.root)) == 1
 
 
 def test_a_new_client_id_drops_the_old_sign_in(driver: Driver) -> None:

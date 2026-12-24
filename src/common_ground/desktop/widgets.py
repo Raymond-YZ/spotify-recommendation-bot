@@ -104,6 +104,8 @@ def make_pressable(widget: tk.Label, press: Callable[[], object]) -> None:
         widget.bind(key, on_key)
     widget.bind("<Button-1>", lambda _: widget.focus_set())
     widget.bind("<ButtonRelease-1>", on_release)
+    # The second click of a double click could undo the first, once a button turns into Cancel.
+    widget.bind("<Double-ButtonRelease-1>", lambda _: None)
 
 
 class Text(tk.Label):

@@ -16,6 +16,10 @@ LINK = "https://open.spotify.com/playlist/saved"
         ("Pale Kiosk, pale kiosk, PALE KIOSK", ("Pale Kiosk",)),
         ('Pale Kiosk, "Tyler, The Creator"', ("Pale Kiosk", "Tyler, The Creator")),
         ("“Earth, Wind & Fire”, Pale Kiosk", ("Earth, Wind & Fire", "Pale Kiosk")),
+        (
+            "Etta Corvane\r\nPale Kiosk,\nMoth Parade\n",
+            ("Etta Corvane", "Pale Kiosk", "Moth Parade"),
+        ),
         ("a, b, c, d, e", ("a", "b", "c", "d", "e")),
     ],
 )

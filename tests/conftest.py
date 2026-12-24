@@ -1,3 +1,4 @@
+import gc
 import tkinter as tk
 from collections.abc import Iterator
 from contextlib import suppress
@@ -6,6 +7,10 @@ from pathlib import Path
 import pytest
 
 from common_ground.desktop import settings
+
+# Tests leave many closed windows behind. Python could clean one up on a later test's worker thread,
+# where deleting its fonts would wait for ever.
+gc.disable()
 
 
 @pytest.fixture

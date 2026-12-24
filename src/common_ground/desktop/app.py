@@ -60,6 +60,7 @@ class App:
         self._connect = connect
         self._open_url = open_url
         self._source: MusicSource | None = None
+        self._dialog: SettingsDialog | None = None
         self._cancel: Callable[[], None] = lambda: None
         self._theme = Theme(root)
         self.state = State()
@@ -75,7 +76,8 @@ class App:
 
         self.artists.focus_set()
         if not settings.complete:
-            root.after_idle(self._open_settings)
+            root.update()  # Until the window is on the screen, nothing can be centred over it.
+            self._open_settings()
 
     def close(self) -> None:
         self._worker.close()
@@ -272,7 +274,12 @@ class App:
     # Settings
 
     def _open_settings(self) -> None:
-        SettingsDialog(self._root, self._theme, self._settings, self._use_settings, self._open_url)
+        if self._dialog and self._dialog.winfo_exists():
+            self._dialog.lift()
+            return
+        self._dialog = SettingsDialog(
+            self._root, self._theme, self._settings, self._use_settings, self._open_url
+        )
 
     def _use_settings(self, settings: Settings) -> None:
         if settings.client_id != self._settings.client_id:

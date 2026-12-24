@@ -4,14 +4,10 @@ import asyncio
 import json
 import stat
 import sys
-import threading
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlparse
 
 import pytest
 import requests
@@ -19,6 +15,8 @@ import requests
 from common_ground.desktop import auth
 from common_ground.desktop.auth import SignIn
 from common_ground.models import CommonGroundError, NotAllowedError, ServiceError
+
+from .browser import FakeBrowser
 
 Json = dict[str, Any]
 
@@ -54,33 +52,6 @@ class FakeTokenService(requests.Session):
 
 def _dump(value: Json) -> bytes:
     return json.dumps(value).encode()
-
-
-class FakeBrowser:
-    """Approves the sign-in page at once, by following its redirect like a browser does."""
-
-    def __init__(self, answer: Callable[[dict[str, str]], dict[str, str]] | None = None) -> None:
-        self.answer = answer or (lambda asked: {"code": "the-code", "state": asked["state"]})
-        self.opened: list[dict[str, str]] = []
-        self.pages: list[str] = []
-
-    def open(self, url: str) -> bool:
-        asked = {key: values[0] for key, values in parse_qs(urlparse(url).query).items()}
-        self.opened.append(asked)
-        threading.Thread(target=self._follow_redirect, args=(asked,)).start()
-        return True
-
-    def _follow_redirect(self, asked: dict[str, str]) -> None:
-        self._get(f"http://{urlparse(asked['redirect_uri']).netloc}/favicon.ico")
-        self.pages.append(self._get(f"{asked['redirect_uri']}?{urlencode(self.answer(asked))}"))
-
-    def _get(self, url: str) -> str:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        try:
-            with opener.open(url, timeout=3) as page:
-                return str(page.read().decode())
-        except urllib.error.HTTPError as error:
-            return str(error.code)
 
 
 @pytest.fixture
@@ -203,6 +174,17 @@ async def test_saying_no_on_spotifys_page_is_explained(sign_in: Callable[..., Si
 
     with pytest.raises(NotAllowedError, match="didn't give Common Ground access"):
         await sign_in(FakeTokenService(), browser).get_token()
+
+
+async def test_spotify_refusing_the_code_is_explained(
+    sign_in: Callable[..., SignIn], token_file: Path
+) -> None:
+    service = FakeTokenService((400, {"error": "invalid_client"}))
+
+    with pytest.raises(NotAllowedError, match="Check the Client ID in Settings"):
+        await sign_in(service, FakeBrowser()).get_token()
+
+    assert not token_file.exists()
 
 
 async def test_redirect_with_a_wrong_state_is_ignored(sign_in: Callable[..., SignIn]) -> None:
