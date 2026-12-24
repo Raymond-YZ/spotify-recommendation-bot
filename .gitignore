@@ -8,3 +8,8 @@ dist/
 .ruff_cache/
 .mypy_cache/
 .coverage
+node_modules/
+python_modules/
+.venv-workers/
+.wrangler/
+.dev.vars

@@ -63,6 +63,7 @@ def track_item(track_id: str, title: str, *artists: tuple[str, str]) -> dict[str
             "name": "Album",
             "images": [
                 {"url": "https://i.scdn.co/image/large", "width": 640, "height": 640},
+                {"url": "https://i.scdn.co/image/medium", "width": 300, "height": 300},
                 {"url": "https://i.scdn.co/image/small", "width": 64, "height": 64},
             ],
         },
@@ -122,7 +123,7 @@ async def test_tracks_by_reads_the_whole_track() -> None:
     assert (track.id, track.title, track.artist) == ("t1", "Hoppípolla", "Sigur Rós")
     assert track.url == "https://open.spotify.com/track/t1"
     assert track.duration_ms == 215_000
-    assert track.cover_url == "https://i.scdn.co/image/large"
+    assert track.cover_url == "https://i.scdn.co/image/medium"
     assert dict(requests[0].url.params) == {
         "type": "track",
         "q": 'artist:"Sigur Rós"',

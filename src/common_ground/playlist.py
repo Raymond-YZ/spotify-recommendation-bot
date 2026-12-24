@@ -1,6 +1,7 @@
 """Builds a playlist: finds the typed artists, the artists near them, and tracks by both."""
 
 import asyncio
+import math
 import random
 from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 
@@ -33,10 +34,12 @@ async def build_playlist(
     *,
     rng: random.Random,
     just_shown: Collection[str] = (),
+    requests_left: Callable[[], float] = lambda: math.inf,
 ) -> Playlist:
     """Build a playlist from the typed artist names.
 
-    `just_shown` holds the ids of tracks to avoid while their group has others.
+    `just_shown` holds the ids of tracks to avoid while their group has others. `requests_left`
+    says how many requests may still be sent, for a server that may only send so many.
     """
     found = await _run_all(spotify.find_artist, _clean(names))
     artists = tuple({artist.id: artist for artist in found}.values())
@@ -58,9 +61,12 @@ async def build_playlist(
         waiting = select_neighbours(ranked, _MOST_TRIED)
         found: list[list[Pick]] = []
         while waiting and len(found) < _SIMILAR_ARTISTS:
-            missing = _SIMILAR_ARTISTS - len(found)
-            found += filter(None, await _run_all(picks_near, waiting[:missing]))
-            waiting = waiting[missing:]
+            # Spotify can ask to send a request again, so each artist may need two.
+            count = int(min(_SIMILAR_ARTISTS - len(found), requests_left() / 2))
+            if count < 1:
+                break
+            found += filter(None, await _run_all(picks_near, waiting[:count]))
+            waiting = waiting[count:]
         return found
 
     typed = await _run_all(picks_by, artists)

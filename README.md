@@ -2,9 +2,9 @@
 
 Type a few artists and get a playlist from the music they share: half by the artists you typed, half by similar artists you didn't.
 
-A Python desktop app for Windows and macOS. It finds similar artists through [ListenBrainz](https://listenbrainz.org), an open database of what people listen to, ranks them by how many of yours they are close to, and saves the playlist to your Spotify account.
+A web page that needs no sign-in, and a desktop app for Windows and macOS that saves the playlist to your Spotify account. One Python engine drives both. It finds similar artists through [ListenBrainz](https://listenbrainz.org), an open database of what people listen to, and ranks them by how many of yours they are close to.
 
-## Install
+## Install the desktop app
 
 Download the app for your computer from [Releases](https://github.com/Raymond-YZ/spotify-recommendation-bot/releases). The macOS app needs an Apple silicon Mac.
 
@@ -13,7 +13,7 @@ The app isn't signed, so your computer will warn you the first time you open it:
 - **Windows:** choose **More info**, then **Run anyway**.
 - **macOS:** try to open it once, then go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 
-## Set up
+## Set up the desktop app
 
 The app asks for a free Spotify Client ID the first time it runs. It stays on your computer.
 
@@ -29,8 +29,13 @@ Finding similar artists needs no key. The app looks your artists up in [MusicBra
 | [`playlist.py`](src/common_ground/playlist.py) | Looks up the artists and tracks at the same time, then hands them to the engine. |
 | [`spotify.py`](src/common_ground/spotify.py), [`listenbrainz.py`](src/common_ground/listenbrainz.py) | Talk to Spotify, MusicBrainz and ListenBrainz, and turn their failures into messages a person can act on. |
 | [`desktop/`](src/common_ground/desktop) | The tkinter window. Sign-in uses PKCE, so the app contains no secret, and requests run in the background so the window never freezes. |
+| [`web/`](web) | The page, in React and TypeScript. |
+| [`src/common_ground/web/`](src/common_ground/web) | The page's API, in FastAPI. It signs in to Spotify with the app's own keys, remembers similar artists for 30 days, and tells visitors what went wrong without details that only help the owner. |
+| [`worker/`](worker) | Runs the API on Cloudflare Workers, and serves the page beside it. |
 
-Everything outside `desktop/` depends only on `httpx`, so the same engine can run on a server.
+The engine depends only on `httpx`, so it runs the same in both places.
+
+On Cloudflare's free plan, a Worker may compute for 10 ms, which is too short to build a playlist in Python. So the Worker only limits how often each visitor may ask, and passes the request to a single Durable Object, which may take 30 seconds. As there is just one, all visitors share its memory and take turns at ListenBrainz's one request a second.
 
 ## Develop
 
@@ -44,8 +49,43 @@ uv run ruff check .
 uv run mypy --strict src
 ```
 
+For the page, which also needs [Node.js](https://nodejs.org) 24:
+
+```bash
+npm ci --prefix web
+npm run build --prefix web
+uv run python tests/server/page_server.py
+```
+
+This serves the built page and the real API at `http://localhost:8787`, with invented music services. While it runs, `npm run dev --prefix web` shows changes to the page at once. In `web/`, `npm test` runs the unit tests and `npm run e2e` the browser tests.
+
+To run the real Worker on your computer:
+
+```bash
+npm ci --prefix worker
+npm run dev --prefix worker
+```
+
+Without Spotify keys it answers that playlists aren't available. To add keys, put `SPOTIFY_CLIENT_ID=...` and `SPOTIFY_CLIENT_SECRET=...` in `worker/.dev.vars`, which Git ignores. After a change in `src/`, run `npm run sync --prefix worker`.
+
 The tests use made-up replies, so they need no internet connection and no Client ID. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
 
 To release, set the version with `uv version 2.0.1`, commit `pyproject.toml` and `uv.lock`, and push a matching tag, such as `v2.0.1`. GitHub Actions runs the tests, builds both apps and publishes them.
+
+## Deploy the page
+
+1. In the Cloudflare dashboard, go to **Workers & Pages**, create an application, and import this repository. Name the Worker `common-ground`, as in [`wrangler.jsonc`](worker/wrangler.jsonc).
+2. Set the build up like this:
+
+   | Setting | Value |
+   | --- | --- |
+   | Root directory | `worker` |
+   | Build command | `npm ci && npm ci --prefix ../web && npm run build --prefix ../web` |
+   | Deploy command | `npm run deploy` |
+
+   Then turn off **Enable Preview Builds** under **Settings > Build > Branch control**, as previews would need a command and keys of their own.
+3. After the first deploy, open the Worker's **Settings > Variables and Secrets** and add two secrets: `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, from an app in the [Spotify dashboard](https://developer.spotify.com/dashboard). Until then, the page says that playlists aren't available.
+
+Every push to `main` then deploys the page.
 
 Common Ground isn't made or endorsed by Spotify, MusicBrainz or ListenBrainz.

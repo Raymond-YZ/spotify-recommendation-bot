@@ -11,6 +11,7 @@ from common_ground.models import Artist, ServiceError, TooManyRequestsError
 SIGUR_ROS = Artist("spotify-1", "Sigur Rós")
 MUM = Artist("spotify-2", "múm")
 BUSY = httpx.Response(503, headers={"Retry-After": "1"})
+REAL_SLEEP = asyncio.sleep
 
 
 def link(artist: Artist) -> dict[str, Any]:
@@ -276,3 +277,98 @@ async def test_a_network_failure_is_a_service_error() -> None:
 
     with pytest.raises(ServiceError, match="Couldn't reach MusicBrainz"):
         await client.similar_to([SIGUR_ROS])
+
+
+class SlowServices:
+    """Knows every artist, and answers only when it is told to go on."""
+
+    def __init__(self) -> None:
+        self.go_on = asyncio.Event()
+        self.asked: list[str] = []
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        self.asked.append(params.get("artist_mbids", "ids"))
+        await self.go_on.wait()
+        if request.url.host == "musicbrainz.org":
+            ids = [link.rpartition("/")[2] for link in params.get_list("resource")]
+            return links(*(Artist(id, id) for id in ids))
+        return similar(Björk=1)
+
+    def client(self, history: History) -> ListenBrainzClient:
+        return ListenBrainzClient(httpx.AsyncClient(transport=httpx.MockTransport(self)), history)
+
+
+async def let_others_run() -> None:
+    for _ in range(20):
+        await REAL_SLEEP(0)
+
+
+async def test_playlists_at_the_same_time_ask_once_for_the_same_artist() -> None:
+    history, services = History(), SlowServices()
+    first = asyncio.create_task(services.client(history).similar_to([SIGUR_ROS]))
+    second = asyncio.create_task(services.client(history).similar_to([MUM, SIGUR_ROS]))
+    await let_others_run()
+    services.go_on.set()
+
+    assert await first == {"Sigur Rós": [("Björk", 1.0)]}
+    assert await second == {"Sigur Rós": [("Björk", 1.0)], "múm": [("Björk", 1.0)]}
+    assert services.asked == ["ids", "mb-spotify-1", "ids", "mb-spotify-2"]
+    assert not history.queued
+
+
+async def test_someone_who_leaves_makes_way_for_the_next() -> None:
+    history, services = History(), SlowServices()
+    leaving = asyncio.create_task(services.client(history).similar_to([SIGUR_ROS]))
+    staying = asyncio.create_task(services.client(history).similar_to([SIGUR_ROS]))
+    await let_others_run()
+    leaving.cancel()
+    services.go_on.set()
+
+    assert await staying == {"Sigur Rós": [("Björk", 1.0)]}
+    assert not history.queued
+
+
+async def test_a_long_queue_turns_people_away_unless_the_answer_is_known() -> None:
+    history, services = History(), SlowServices()
+    history.known[MUM.id] = []
+    waiting = [
+        asyncio.create_task(
+            services.client(history).similar_to([Artist(f"{n}{letter}", "") for letter in "abcd"])
+        )
+        for n in range(4)
+    ]
+    await let_others_run()
+
+    with pytest.raises(TooManyRequestsError):
+        await services.client(history).similar_to([SIGUR_ROS])
+    assert await services.client(history).similar_to([MUM]) == {"múm": []}
+
+    services.go_on.set()
+    await asyncio.gather(*waiting)
+    assert await services.client(history).similar_to([SIGUR_ROS])
+
+
+async def test_a_crowd_that_wants_the_same_artist_is_no_long_queue() -> None:
+    history, services = History(), SlowServices()
+    crowd = [
+        asyncio.create_task(services.client(history).similar_to([SIGUR_ROS])) for _ in range(50)
+    ]
+    await let_others_run()
+    services.go_on.set()
+
+    await asyncio.gather(*crowd)
+    assert services.asked == ["ids", "mb-spotify-1"]
+
+
+async def test_a_busy_answer_never_brings_the_next_turn_forward() -> None:
+    history = History()
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        history.next_turn["MusicBrainz"] = 160
+        return BUSY
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(TooManyRequestsError):
+        await ListenBrainzClient(http, history).similar_to([SIGUR_ROS])
+    assert history.next_turn["MusicBrainz"] == 160

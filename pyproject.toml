@@ -13,6 +13,9 @@ dependencies = [
 desktop = [
     "spotipy>=2.26.0",
 ]
+web = [
+    "fastapi>=0.168.0",
+]
 
 [project.gui-scripts]
 common-ground = "common_ground.desktop.__main__:main"
@@ -45,6 +48,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
+    "uvicorn>=0.58.0",
 ]
 
 [[tool.mypy.overrides]]
