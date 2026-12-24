@@ -1,5 +1,4 @@
 .env
-cursor_build_a_spotify_recommendation_b.md
 .cache
 __pycache__/
 .venv/

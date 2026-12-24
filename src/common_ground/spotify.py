@@ -42,20 +42,28 @@ class SpotifyClient:
         wanted = normalise(name)
         return next((artist for artist in artists if normalise(artist.name) == wanted), artists[0])
 
-    async def tracks_by(self, name: str, artist_id: str | None = None) -> list[Track]:
+    async def tracks_by(
+        self, name: str, artist_id: str | None = None, *, pages: int = 1
+    ) -> list[Track]:
         """Find tracks that credit the artist, as search also returns tributes and near names.
 
         Without an id, the artist's name must match exactly.
         """
         # Spotify has no way to escape a quote inside a quoted search.
         quoted = " ".join(name.replace('"', " ").split())
-        answer = await self._search("track", f'artist:"{quoted}"')
-        with _expected_shape():
-            return [
-                _to_track(item, credit["name"])
-                for item in answer["tracks"]["items"]
-                if (credit := _find_credit(item["artists"], name, artist_id))
-            ]
+        tracks: list[Track] = []
+        for page in range(pages):
+            answer = await self._search("track", f'artist:"{quoted}"', page)
+            with _expected_shape():
+                items = answer["tracks"]["items"]
+                tracks += [
+                    _to_track(item, credit["name"])
+                    for item in items
+                    if (credit := _find_credit(item["artists"], name, artist_id))
+                ]
+            if len(items) < _MOST_RESULTS:
+                break
+        return tracks
 
     async def save_playlist(self, name: str, description: str, uris: Sequence[str]) -> str:
         """Save a private playlist to the signed-in account and return its web link."""
@@ -78,10 +86,14 @@ class SpotifyClient:
             ) from error
         return link
 
-    async def _search(self, kind: str, query: str) -> Any:
-        return await self._request(
-            "GET", "/search", params={"type": kind, "q": query, "limit": _MOST_RESULTS}
-        )
+    async def _search(self, kind: str, query: str, page: int = 0) -> Any:
+        params = {
+            "type": kind,
+            "q": query,
+            "limit": _MOST_RESULTS,
+            "offset": page * _MOST_RESULTS,
+        }
+        return await self._request("GET", "/search", params=params)
 
     async def _request(self, method: str, path: str, **content: Any) -> Any:
         response = await self._send(method, path, **content)

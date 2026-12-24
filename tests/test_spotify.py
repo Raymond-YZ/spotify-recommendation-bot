@@ -79,7 +79,12 @@ async def test_find_artist_searches_with_the_sign_in() -> None:
     assert await spotify.find_artist("Sigur Rós") == Artist("1", "Sigur Rós")
     [request] = requests
     assert request.url.copy_with(query=None) == "https://api.spotify.com/v1/search"
-    assert dict(request.url.params) == {"type": "artist", "q": "Sigur Rós", "limit": "10"}
+    assert dict(request.url.params) == {
+        "type": "artist",
+        "q": "Sigur Rós",
+        "limit": "10",
+        "offset": "0",
+    }
     assert request.headers["Authorization"] == "Bearer a-token"
 
 
@@ -122,6 +127,7 @@ async def test_tracks_by_reads_the_whole_track() -> None:
         "type": "track",
         "q": 'artist:"Sigur Rós"',
         "limit": "10",
+        "offset": "0",
     }
 
 
@@ -152,6 +158,17 @@ async def test_tracks_by_names_the_wanted_artist_when_featured() -> None:
     [track] = await spotify.tracks_by("Beyoncé", "2")
 
     assert track.artist == "Beyoncé"
+
+
+async def test_tracks_by_reads_further_pages_until_one_is_not_full() -> None:
+    full, last = (
+        [track_item(f"{page}{n}", "Song", ("1", "Low")) for n in range(size)]
+        for page, size in (("a", 10), ("b", 3))
+    )
+    spotify, requests = answering(found("tracks", *full), found("tracks", *last))
+
+    assert len(await spotify.tracks_by("Low", "1", pages=5)) == 13
+    assert [request.url.params["offset"] for request in requests] == ["0", "10"]
 
 
 async def test_tracks_by_id_drops_namesakes() -> None:

@@ -1,6 +1,7 @@
 """Sign-in runs for real, against a fake browser and a fake token service."""
 
 import asyncio
+import contextlib
 import json
 import stat
 import sys
@@ -14,6 +15,7 @@ import requests
 
 from common_ground.desktop import auth
 from common_ground.desktop.auth import SignIn
+from common_ground.desktop.loopback import RedirectServer
 from common_ground.models import CommonGroundError, NotAllowedError, ServiceError
 
 from .browser import FakeBrowser
@@ -197,6 +199,25 @@ async def test_redirect_with_a_wrong_state_is_ignored(sign_in: Callable[..., Sig
         ).get_token()
 
     assert waiting == [True, False]
+
+
+@pytest.mark.parametrize("line", [b"GET //[ HTTP/1.1\r\n", b"x" * 100_000 + b"\r\n"])
+async def test_a_broken_request_does_not_stop_the_sign_in(
+    unused_tcp_port: int, line: bytes
+) -> None:
+    unhandled: list[dict[str, Any]] = []
+    asyncio.get_running_loop().set_exception_handler(lambda _, context: unhandled.append(context))
+
+    async with RedirectServer(f"http://127.0.0.1:{unused_tcp_port}/callback", "state") as server:
+        for request in (line, b"GET /callback?code=1&state=state HTTP/1.1\r\n"):
+            reader, writer = await asyncio.open_connection("127.0.0.1", unused_tcp_port)
+            writer.write(request)
+            with contextlib.suppress(ConnectionError):
+                await reader.read()
+            writer.close()
+        assert (await server.answer())["code"] == "1"
+
+    assert not unhandled
 
 
 async def test_no_browser_is_explained(

@@ -99,9 +99,9 @@ def choose_picks(
 ) -> tuple[Pick, ...]:
     """Choose half the playlist from each group, spread evenly over the artists in it.
 
-    One group fills in for the other when that runs out of tracks.
+    One group fills in for the other only when that runs out of tracks.
 
-    `just_shown` holds the ids of tracks to avoid while there are others.
+    `just_shown` holds the ids of tracks to avoid while their group has others.
     """
     offered = [*typed, *similar]
     stale = {recording_key(pick.track) for pick in offered if pick.track.id in just_shown}
@@ -115,8 +115,8 @@ def choose_picks(
     def drawbacks(pick: Pick) -> tuple[bool, bool, int]:
         """What counts against a pick, worst first."""
         return (
-            recording_key(pick.track) in stale,
             by_group[_is_typed(pick)] >= PER_GROUP,
+            recording_key(pick.track) in stale,
             by_artist[pick.track.artist],
         )
 

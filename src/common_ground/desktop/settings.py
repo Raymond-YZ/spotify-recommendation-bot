@@ -46,7 +46,10 @@ def load() -> Settings:
 
 
 def save(settings: Settings) -> None:
-    write_private(config_dir() / FILE_NAME, json.dumps(asdict(settings), indent=2))
+    """Write the settings, but never copy a key from the environment into the file."""
+    in_file = _read_file()
+    kept = {name: in_file.get(name, "") for name in set_by_environment()}
+    write_private(config_dir() / FILE_NAME, json.dumps(asdict(settings) | kept, indent=2))
 
 
 def set_by_environment() -> set[str]:

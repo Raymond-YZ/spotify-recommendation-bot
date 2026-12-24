@@ -47,7 +47,8 @@ class FakeMusic:
             return self._similar(params["artist"])
         if params["type"] == "artist":
             return self._artists(params["q"])
-        return self._tracks(params["q"].removeprefix('artist:"').removesuffix('"'))
+        name = params["q"].removeprefix('artist:"').removesuffix('"')
+        return self._tracks(name, int(params["offset"]))
 
     def _similar(self, name: str) -> httpx.Response:
         if self.lastfm_error:
@@ -61,7 +62,7 @@ class FakeMusic:
         items = [{"id": f"id-{name}", "name": name}] if name in self.similar else []
         return httpx.Response(200, json={"artists": {"items": items}})
 
-    def _tracks(self, name: str) -> httpx.Response:
+    def _tracks(self, name: str, offset: int) -> httpx.Response:
         self.track_searches.append(name)
         songs = 0 if name in self.without_tracks else 10
         items = [
@@ -73,7 +74,7 @@ class FakeMusic:
                 "artists": [{"id": f"id-{name}", "name": name}],
                 "album": {"images": []},
             }
-            for n in range(songs)
+            for n in range(offset, offset + songs)
         ]
         return httpx.Response(200, json={"tracks": {"items": items}})
 
@@ -162,6 +163,17 @@ async def test_one_artist_is_enough() -> None:
     counts = Counter(pick.track.artist for pick in playlist.picks)
     assert len(playlist.picks) == 12
     assert counts["A"] == 6
+
+
+async def test_one_artist_still_fills_half_with_other_tracks_after_a_shuffle() -> None:
+    music = FakeMusic({"A": neighbours("Near ", 20)})
+    first = await build(music, "A")
+    shown = tuple(pick.track.id for pick in first.picks)
+
+    second = await build(music, "A", just_shown=shown)
+
+    assert sum(pick.track.artist == "A" for pick in second.picks) == 6
+    assert not {pick.track.id for pick in second.picks} & set(shown)
 
 
 async def test_looks_up_tracks_for_the_nearest_artists_only() -> None:

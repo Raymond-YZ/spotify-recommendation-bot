@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v2.0.0 builds both apps and publishes them.
+# Pushing a tag such as v2.0.0 runs the tests, builds both apps and publishes them.
 on:
   push:
     tags: ["v*"]
@@ -9,10 +9,17 @@ permissions:
   contents: read
 
 jobs:
-  package:
-    uses: ./.github/workflows/package.yml
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check that the tag matches the version in pyproject.toml
+        run: grep -Fx "version = \"${GITHUB_REF_NAME#v}\"" pyproject.toml
+  test:
+    uses: ./.github/workflows/test.yml
   publish:
-    needs: package
+    needs: [version, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

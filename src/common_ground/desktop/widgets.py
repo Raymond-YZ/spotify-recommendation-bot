@@ -148,7 +148,7 @@ class Field(tk.Entry):
 
 
 class ScrollArea(tk.Frame):
-    """A frame that scrolls. Put widgets in `content`."""
+    """A frame that scrolls. Put widgets in `inside`."""
 
     def __init__(self, parent: tk.Misc, theme: Theme) -> None:
         super().__init__(parent, background=SNOW)

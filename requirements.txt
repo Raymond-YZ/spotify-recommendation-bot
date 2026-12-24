@@ -1,4 +1,0 @@
-spotipy
-requests
-python-dotenv
-# tkinter is included with standard Python installations 

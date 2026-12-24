@@ -34,7 +34,7 @@ async def build_playlist(
 ) -> Playlist:
     """Build a playlist from the typed artist names.
 
-    `just_shown` holds the ids of tracks to avoid while there are others.
+    `just_shown` holds the ids of tracks to avoid while their group has others.
     """
     found = await _run_all(spotify.find_artist, _clean(names))
     artists = tuple({artist.id: artist for artist in found}.values())
@@ -42,8 +42,12 @@ async def build_playlist(
     matches = await _run_all(lastfm.similar_to, [artist.name for artist in artists])
     ranked = rank_similar(dict(zip((artist.name for artist in artists), matches, strict=True)))
 
+    # One artist has to fill half the playlist alone, and again with other tracks on a shuffle.
+    pages = 2 if len(artists) == 1 else 1
+
     async def picks_by(artist: Artist) -> list[Pick]:
-        return [Pick(track, ()) for track in await spotify.tracks_by(artist.name, artist.id)]
+        tracks = await spotify.tracks_by(artist.name, artist.id, pages=pages)
+        return [Pick(track, ()) for track in tracks]
 
     async def picks_near(artist: SimilarArtist) -> list[Pick]:
         return [Pick(track, artist.near) for track in await spotify.tracks_by(artist.name)]

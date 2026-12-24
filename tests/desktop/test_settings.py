@@ -62,6 +62,15 @@ def test_environment_wins_over_the_file(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.set_by_environment() == {"lastfm_key"}
 
 
+def test_saving_keeps_environment_keys_out_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings.save(Settings("old", "from file"))
+    monkeypatch.setenv("LASTFM_API_KEY", "from environment")
+    settings.save(Settings("new", "from environment"))
+    monkeypatch.delenv("LASTFM_API_KEY")
+
+    assert settings.load() == Settings("new", "from file")
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no owner-only file mode")
 def test_file_is_readable_only_by_its_owner(config_folder: Path) -> None:
     settings.save(Settings("client", "key"))

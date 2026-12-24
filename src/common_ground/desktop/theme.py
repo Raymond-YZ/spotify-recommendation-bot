@@ -1,4 +1,4 @@
-"""Colours, type and sizes, matched to the web page: a winter day above, night below."""
+"""Colours, type and sizes: a winter day above, night below."""
 
 import sys
 import tkinter as tk

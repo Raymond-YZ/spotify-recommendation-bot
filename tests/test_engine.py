@@ -201,20 +201,23 @@ def test_returns_what_there_is_when_tracks_run_out() -> None:
     assert choose([], []) == ()
 
 
-def test_just_shown_tracks_wait_until_nothing_else_is_left() -> None:
+def test_just_shown_tracks_wait_until_their_group_has_no_others() -> None:
     by_typed = typed("A", songs=8)
-    shown = {pick.track.id for pick in by_typed[:5]}
+    shown = {pick.track.id for pick in by_typed[:3]}
     picks = choose(by_typed, similar("X", songs=8), shown)
 
     assert sum(pick.track.id in shown for pick in picks) == 1
     assert len(picks) == 12
 
 
-def test_unseen_tracks_come_before_an_even_split() -> None:
-    by_typed = typed("A")
-    shown = {pick.track.id for pick in by_typed}
+def test_an_even_split_comes_before_unseen_tracks() -> None:
+    by_typed = typed("A", songs=8)
+    shown = {pick.track.id for pick in by_typed[:6]}
 
-    assert per_artist(choose(by_typed, similar("X", songs=12), shown)) == {"X": 12}
+    picks = choose(by_typed, similar("X", songs=12), shown)
+
+    assert per_artist(picks) == {"A": 6, "X": 6}
+    assert {pick.track.id for pick in by_typed[6:]} <= {pick.track.id for pick in picks}
 
 
 def test_everything_just_shown_still_gives_a_full_playlist() -> None:

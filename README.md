@@ -17,7 +17,7 @@ The app isn't signed, so your computer will warn you the first time you open it:
 
 The app asks for two free keys the first time it runs. They stay on your computer.
 
-1. **Spotify Client ID.** Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with the redirect URI `http://127.0.0.1:8888/callback`, and copy its Client ID. Spotify requires Premium for this. You don't need the Client Secret.
+1. **Spotify Client ID.** Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) with the redirect URI `http://127.0.0.1:8888/callback`, choose **Web API**, and copy its Client ID. Spotify requires Premium for this. You don't need the Client Secret.
 2. **Last.fm API key.** [Create one here](https://www.last.fm/api/account/create).
 
 ## How it works
@@ -43,8 +43,8 @@ uv run ruff check .
 uv run mypy --strict src
 ```
 
-The tests use made-up Spotify and Last.fm replies, so they need no keys. To build the app for your own system, run `uv run pyinstaller common-ground.spec`.
+The tests use made-up Spotify and Last.fm replies, so they need no keys. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
 
-To release, update the version in `pyproject.toml` and push a matching tag, such as `v2.0.0`. GitHub Actions builds both apps and publishes them.
+To release, update the version in `pyproject.toml` and push a matching tag, such as `v2.0.0`. GitHub Actions runs the tests, builds both apps and publishes them.
 
 Common Ground isn't made or endorsed by Spotify or Last.fm.

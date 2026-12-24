@@ -76,7 +76,8 @@ class FakeInternet:
         found = [name] if name in ARTISTS else []
         if asked["type"] == "artist":
             return httpx.Response(200, json={"artists": {"items": [_artist(n) for n in found]}})
-        tracks = [_track(name, number) for name in found for number in range(10)]
+        numbers = range(int(asked["offset"]), int(asked["offset"]) + 10)
+        tracks = [_track(name, number) for name in found for number in numbers]
         return httpx.Response(200, json={"tracks": {"items": tracks}})
 
     def _create(self, playlist: dict[str, Any]) -> httpx.Response:

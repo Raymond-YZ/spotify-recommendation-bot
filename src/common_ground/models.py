@@ -1,4 +1,4 @@
-"""The data that the engine, the desktop app and the web backend share."""
+"""The data and errors that every part of the app shares."""
 
 from dataclasses import dataclass
 

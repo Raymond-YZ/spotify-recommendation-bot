@@ -52,7 +52,10 @@ class RedirectServer:
         return await self._answer
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        answer = self._read_answer(await reader.readline())
+        try:
+            answer = self._read_answer(await reader.readline())
+        except ValueError:  # A line that is too long, or an address that isn't one.
+            answer = None
         if answer is None:
             await _reply(writer, HTTPStatus.NOT_FOUND, "There is nothing here.")
             return

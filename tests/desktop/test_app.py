@@ -54,7 +54,7 @@ def test_enter_builds_a_playlist_and_shows_every_track(driver: Driver) -> None:
     assert shown.count("Open in Spotify") == 12
     assert "Loose change choir" in shown
     assert "Near Etta Corvane and Slow Ferry Kids" in shown
-    assert "Music data from Spotify" in shown
+    assert "Tracks from Spotify, similar artists from Last.fm" in shown
 
 
 def test_shuffle_avoids_the_tracks_just_shown(driver: Driver) -> None:
