@@ -87,7 +87,7 @@ Publish a release first, as the page's download buttons link to the latest one.
 
    Then turn off **Enable Preview Builds** under **Settings > Build > Branch control**, as previews would need a command and keys of their own.
 3. After the first deploy, open the Worker's **Settings > Variables and Secrets** and add two secrets: `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, from an app in the [Spotify dashboard](https://developer.spotify.com/dashboard). Until then, the page says that playlists aren't available.
-4. Build a few playlists at once, then check the Worker's **Metrics** for errors about CPU time or subrequests. The free plan's limits don't apply on your own computer.
+4. Build a few playlists at once. The free plan's limits don't apply on your own computer, so if any fail, check the Worker's **Metrics** for CPU time and its **Logs** for "Couldn't reach", which is also how too many outside requests show up.
 
 Every push to `main` then deploys the page.
 
