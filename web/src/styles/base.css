@@ -1,0 +1,190 @@
+:root {
+  --ink: #1d2f33;
+  --ink-soft: #4a6065;
+  --error: #8a1c34;
+  --land: #e6ecea;
+  --far-land: #cbdad6;
+  --rule: #c5d2ce;
+  --panel-warm: #fff1cf;
+  --night: #19403f;
+  --night-rule: #3f7472;
+  --lamplight: #ffd05f;
+  --lamplight-hover: #ffdc96;
+  --sky-top: #b9d1db;
+  --sky-low: #dce8ea;
+  --focus: #1f5a8a;
+  --road-0: #b23a2e;
+  --road-1: #2a62a5;
+  --road-2: #8a5a00;
+  --road-3: #7c4488;
+  --road-4: #17706a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  background: var(--land);
+  color: var(--ink);
+  font:
+    1.125rem / 1.4 "Newsreader Variable",
+    Newsreader,
+    Georgia,
+    "Times New Roman",
+    serif;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+h2 {
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  line-height: 1.15;
+}
+
+h3 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Headings only take the focus when a button sends the reader to them. */
+h2:focus {
+  outline: 0;
+}
+
+.wrap {
+  max-width: 1080px;
+  margin: auto;
+  padding-inline: clamp(16px, 4vw, 32px);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px 20px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: #fff;
+}
+
+.button.is-main {
+  background: var(--ink);
+  color: #fff;
+}
+
+.button.is-main:hover {
+  background: #35545a;
+}
+
+.button[aria-disabled="true"] {
+  border-color: #7d9094;
+  background: none;
+  color: #4a6065;
+  cursor: default;
+}
+
+.slot-0 {
+  --road: var(--road-0);
+}
+
+.slot-1 {
+  --road: var(--road-1);
+}
+
+.slot-2 {
+  --road: var(--road-2);
+}
+
+.slot-3 {
+  --road: var(--road-3);
+}
+
+.slot-4 {
+  --road: var(--road-4);
+}
+
+@media (max-width: 820px) {
+  h2 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

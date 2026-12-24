@@ -1,0 +1,108 @@
+.night {
+  background: var(--night);
+  color: #fff;
+}
+
+.night :focus-visible {
+  outline-color: #fff;
+}
+
+.night p,
+.night dd {
+  max-width: 62ch;
+  color: #dbe8e3;
+}
+
+.night .button {
+  border-color: var(--lamplight);
+  background: var(--lamplight);
+}
+
+.night .button:hover {
+  background: var(--lamplight-hover);
+}
+
+.downloads,
+.how {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 24px 56px;
+}
+
+.downloads {
+  padding-block: 44px 36px;
+}
+
+.downloads h2 {
+  margin-bottom: 6px;
+}
+
+.download-links {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+}
+
+.first-run {
+  grid-column: 1 / -1;
+}
+
+.first-run dl {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 8px 56px;
+  margin-top: 10px;
+}
+
+.first-run dt {
+  font-weight: 600;
+}
+
+.how {
+  align-items: center;
+  padding-block: 28px;
+  border-top: 1px solid var(--night-rule);
+}
+
+.how h2 {
+  margin-bottom: 6px;
+}
+
+.how p + p {
+  margin-top: 10px;
+}
+
+.how a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+}
+
+.credits {
+  padding-block: 20px 32px;
+  border-top: 1px solid var(--night-rule);
+  font-size: 1rem;
+}
+
+.credits p {
+  max-width: none;
+}
+
+.credits p + p {
+  margin-top: 4px;
+}
+
+/* The links are taller than the lines around them, for fingers. */
+.credits a {
+  padding-block: 12px;
+}
+
+@media (max-width: 820px) {
+  .downloads,
+  .how,
+  .first-run dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
