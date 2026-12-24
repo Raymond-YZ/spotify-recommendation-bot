@@ -1,0 +1,52 @@
+name: Package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archive: Common-Ground-Windows.zip
+          - os: macos-latest
+            archive: Common-Ground-macOS.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --all-extras --managed-python
+      - run: uv run pyinstaller --noconfirm common-ground.spec
+
+      - name: Check that the packaged app starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Start-Process "dist/Common Ground/Common Ground.exe" -ArgumentList "--smoke-test" -PassThru
+          if (-not $app.WaitForExit(60000)) { $app.Kill(); throw "The app did not close by itself." }
+          if ($app.ExitCode -ne 0) { throw "The app stopped with code $($app.ExitCode)." }
+      - name: Check that the packaged app starts
+        if: runner.os == 'macOS'
+        timeout-minutes: 1
+        run: '"dist/Common Ground.app/Contents/MacOS/Common Ground" --smoke-test'
+
+      - name: Zip the app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist/Common Ground" -DestinationPath "${{ matrix.archive }}"
+      - name: Zip the app
+        if: runner.os == 'macOS'
+        # ditto keeps the links and permissions inside the .app, which plain zip can lose.
+        run: ditto -c -k --keepParent "dist/Common Ground.app" "${{ matrix.archive }}"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
+          if-no-files-found: error

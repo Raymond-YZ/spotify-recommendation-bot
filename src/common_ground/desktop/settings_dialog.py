@@ -1,0 +1,163 @@
+"""Asks for a Spotify Client ID, and says where to get it."""
+
+import tkinter as tk
+from collections.abc import Callable
+
+from common_ground.desktop import auth, settings
+from common_ground.desktop.settings import Settings
+from common_ground.desktop.theme import ERROR, RULE, SNOW, SOFT, Theme
+from common_ground.desktop.widgets import Button, Field, Link, ScrollArea, Text
+
+SPOTIFY_PAGE = "https://developer.spotify.com/dashboard"
+WIDTH = 580
+
+
+class SettingsDialog(tk.Toplevel):
+    def __init__(
+        self,
+        root: tk.Tk,
+        theme: Theme,
+        current: Settings,
+        on_saved: Callable[[Settings], None],
+        open_url: Callable[[str], object],
+    ) -> None:
+        super().__init__(root, background=SNOW)
+        self._theme = theme
+        self._on_saved = on_saved
+        self._open_url = open_url
+        self.title("Settings")
+        self.transient(root)
+        self._area = ScrollArea(self, theme)
+        self._actions = self._build_actions()
+        self._actions.pack(side="bottom", fill="x")
+        self._area.pack(side="top", fill="both", expand=True)
+
+        self._form = tk.Frame(self._area.inside, background=SNOW)
+        self._form.pack(fill="x", padx=theme.px(24), pady=theme.px(20))
+        self._build_intro()
+        self.client_id = self._build_spotify(current.client_id)
+        if settings.client_id_from_environment():
+            variable = settings.CLIENT_ID_VARIABLE
+            self.client_id.lock(f"Set by the environment variable {variable}.")
+
+        self.bind("<Escape>", lambda _: self.destroy())
+        self.bind("<Return>", lambda _: self._save())
+        # tkinter refuses to make a window modal before it is on the screen.
+        self.bind("<Map>", lambda _: self.grab_set())
+        self._place(root)
+        self.client_id.entry.focus_set()
+
+    def _build_intro(self) -> None:
+        Text(self._form, "Settings", self._theme.title).pack(fill="x")
+        self._paragraph("Common Ground needs a Client ID of your own. It stays on this computer.")
+
+    def _build_spotify(self, value: str) -> "LabelledField":
+        self._section("Spotify")
+        self._paragraph("You need Spotify Premium to get a Client ID.")
+        self._paragraph("1. Open the dashboard, log in and create an app.")
+        self._link("Open the Spotify dashboard", SPOTIFY_PAGE)
+        self._paragraph("2. Give the app this redirect URI, and choose Web API.")
+        self._build_redirect_uri()
+        self._paragraph("3. Copy the app's Client ID and paste it here.")
+        field = LabelledField(self._form, self._theme, "Client ID", value)
+        field.pack(fill="x", pady=(self._theme.px(10), 0))
+        return field
+
+    def _build_redirect_uri(self) -> None:
+        row = tk.Frame(self._form, background=SNOW)
+        row.pack(fill="x", pady=(self._theme.px(4), 0))
+        Text(row, auth.REDIRECT_URI, self._theme.strong).pack(side="left", fill="x", expand=True)
+        self.copy_button = Button(row, self._theme, "Copy", self._copy_redirect_uri, "snow")
+        self.copy_button.pack(side="right")
+
+    def _build_actions(self) -> tk.Frame:
+        theme = self._theme
+        bar = tk.Frame(self, background=SNOW, padx=theme.px(20), pady=theme.px(12))
+        tk.Frame(self, background=RULE, height=theme.px(1)).pack(side="bottom", fill="x")
+        self.sign_out_button = Button(bar, theme, "Sign out of Spotify", self._sign_out, "snow")
+        self.sign_out_button.pack(side="left")
+        if not auth.is_signed_in():
+            self.sign_out_button.show("Not signed in to Spotify", enabled=False)
+        self.save_button = Button(bar, theme, "Save", self._save, "dialog")
+        self.save_button.pack(side="right")
+        cancel = Button(bar, theme, "Cancel", self.destroy, "snow")
+        cancel.pack(side="right", padx=theme.px(6))
+        return bar
+
+    def _section(self, title: str) -> None:
+        space = self._theme.px(20), self._theme.px(2)
+        Text(self._form, title, self._theme.heading).pack(fill="x", pady=space)
+
+    def _paragraph(self, text: str) -> None:
+        space = self._theme.px(6), 0
+        Text(self._form, text, self._theme.text).pack(fill="x", pady=space)
+
+    def _link(self, text: str, url: str) -> None:
+        link = Link(self._form, self._theme, text, lambda: self._open_url(url))
+        link.pack(anchor="w", padx=self._theme.px(10))
+
+    def _copy_redirect_uri(self) -> None:
+        self.clipboard_clear()
+        self.clipboard_append(auth.REDIRECT_URI)
+        self.copy_button.show("Copied", enabled=True)
+
+    def _sign_out(self) -> None:
+        auth.sign_out()
+        self.sign_out_button.show("Signed out", enabled=False)
+
+    def _save(self) -> None:
+        typed = Settings(self.client_id.value)
+        if not typed.complete:
+            self.client_id.complain("Paste your Client ID here.")
+            self.client_id.entry.focus_set()
+            return
+        try:
+            settings.save(typed)
+        except OSError:
+            self.client_id.complain(f"Couldn't save to {settings.config_dir()}.")
+            return
+        self.destroy()
+        self._on_saved(typed)
+
+    def _place(self, root: tk.Tk) -> None:
+        """Fit the dialog to its text, but never make it taller than the screen."""
+        px = self._theme.px
+        width = min(px(WIDTH), root.winfo_screenwidth())
+        self.minsize(min(px(420), width), px(320))
+        self.geometry(f"{width}x{px(320)}")
+        self.update_idletasks()  # Text wraps only once it has a width.
+        self.update_idletasks()
+        wanted = self._area.inside.winfo_reqheight() + self._actions.winfo_reqheight() + px(1)
+        height = min(wanted, root.winfo_screenheight() - px(80))
+        x = root.winfo_rootx() + (root.winfo_width() - width) // 2
+        self.geometry(f"{width}x{height}+{max(0, x)}+{max(0, root.winfo_rooty())}")
+
+
+class LabelledField(tk.Frame):
+    """A label, a field, and room for what is wrong with it."""
+
+    def __init__(self, parent: tk.Misc, theme: Theme, label: str, value: str) -> None:
+        super().__init__(parent, background=SNOW)
+        Text(self, label, theme.strong).pack(fill="x", pady=(0, theme.px(4)))
+        self.entry = Field(self, theme)
+        self.entry.insert(0, value)
+        self.entry.pack(fill="x")
+        self._note = Text(self, "", theme.text, ERROR)
+
+    @property
+    def value(self) -> str:
+        return self.entry.get().strip()
+
+    def complain(self, message: str) -> None:
+        self._show_note(message, ERROR)
+
+    def lock(self, reason: str) -> None:
+        self.entry.configure(state="disabled")
+        self._show_note(reason, SOFT)
+
+    def _show_note(self, message: str, colour: str) -> None:
+        self._note.configure(text=message, foreground=colour)
+        if message:
+            self._note.pack(fill="x")
+        else:
+            self._note.pack_forget()

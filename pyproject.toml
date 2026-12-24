@@ -1,0 +1,52 @@
+[project]
+name = "common-ground"
+version = "2.0.0"
+description = "Type a few artists and get a playlist from the music they share."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.29.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "spotipy>=2.26.0",
+]
+
+[project.gui-scripts]
+common-ground = "common_ground.desktop.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/common_ground"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pillow>=13.0.0",
+    "pyinstaller>=6.22.3",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[[tool.mypy.overrides]]
+module = "spotipy.*"
+ignore_missing_imports = true
