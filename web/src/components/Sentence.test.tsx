@@ -42,3 +42,13 @@ it("moves the focus to the neighbour of a removed artist, and to the box after t
   await userEvent.keyboard("{Enter}");
   expect(screen.getByRole("textbox")).toHaveFocus();
 });
+
+it.each([
+  [["A", "B"], "Build a playlist from the music shared by A and B"],
+  [[], "Build a playlist from the music shared by the artists you add"],
+])("has a heading that makes sense on its own with %j", (names, heading) => {
+  render(<Page names={names} />);
+
+  expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+  expect(screen.queryAllByRole("listitem")).toHaveLength(names.length);
+});

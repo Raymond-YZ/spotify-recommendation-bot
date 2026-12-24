@@ -113,7 +113,7 @@ export function Results({ state, sectionRef, onBuild, onRestart }: ResultsProps)
       )}
 
       {(view === "loading" || view === "ready") && (
-        <ul className="tracks">
+        <ul className="tracks" aria-hidden={view === "loading"}>
           {view === "loading"
             ? Array.from({ length: PLACEHOLDER_ROWS }, (_, index) => (
                 <li key={index} className="track is-placeholder" />

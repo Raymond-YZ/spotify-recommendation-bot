@@ -66,13 +66,15 @@ npm ci --prefix worker
 npm run dev --prefix worker
 ```
 
-Without Spotify keys it answers that playlists aren't available. To add keys, put `SPOTIFY_CLIENT_ID=...` and `SPOTIFY_CLIENT_SECRET=...` in `worker/.dev.vars`, which Git ignores. After a change in `src/`, run `npm run sync --prefix worker`.
+Without Spotify keys it answers that playlists aren't available. To add keys, put `SPOTIFY_CLIENT_ID=...` and `SPOTIFY_CLIENT_SECRET=...` in `worker/.dev.vars`, which Git ignores. After a change in `src/`, run `npm run sync --prefix worker`. Wrangler's local server doesn't pass on that a visitor left, so abandoned builds only stop once deployed.
 
 The tests use made-up replies, so they need no internet connection and no Client ID. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
 
 To release, set the version with `uv version 2.0.1`, commit `pyproject.toml` and `uv.lock`, and push a matching tag, such as `v2.0.1`. GitHub Actions runs the tests, builds both apps and publishes them.
 
 ## Deploy the page
+
+Publish a release first, as the page's download buttons link to the latest one.
 
 1. In the Cloudflare dashboard, go to **Workers & Pages**, create an application, and import this repository. Name the Worker `common-ground`, as in [`wrangler.jsonc`](worker/wrangler.jsonc).
 2. Set the build up like this:
@@ -85,6 +87,7 @@ To release, set the version with `uv version 2.0.1`, commit `pyproject.toml` and
 
    Then turn off **Enable Preview Builds** under **Settings > Build > Branch control**, as previews would need a command and keys of their own.
 3. After the first deploy, open the Worker's **Settings > Variables and Secrets** and add two secrets: `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`, from an app in the [Spotify dashboard](https://developer.spotify.com/dashboard). Until then, the page says that playlists aren't available.
+4. Build a few playlists at once, then check the Worker's **Metrics** for errors about CPU time or subrequests. The free plan's limits don't apply on your own computer.
 
 Every push to `main` then deploys the page.
 

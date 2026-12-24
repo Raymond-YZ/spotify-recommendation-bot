@@ -17,7 +17,9 @@ export interface Notice {
 export type Request =
   | { kind: "idle" }
   | { kind: "loading"; artists: string[] }
-  | { kind: "failed"; error: PlaylistError };
+  | { kind: "failed"; error: PlaylistError }
+  /** Something typed was wrong. The notice beside the box says what. */
+  | { kind: "refused" };
 
 export interface State {
   picks: PickedArtist[];
@@ -94,11 +96,11 @@ export function viewOf(state: State): View {
 export const isStale = (state: State) =>
   viewOf(state) === "ready" &&
   !isSample(state) &&
-  !sameList(namesOf(state), state.playlist?.artists ?? []);
+  !hasSameNames(namesOf(state), state.playlist?.artists ?? []);
 
 /** Whether the artists being looked up are still the ones in the sentence. */
 export const isBuildingPicks = (state: State) =>
-  state.request.kind === "loading" && sameList(namesOf(state), state.request.artists);
+  state.request.kind === "loading" && hasSameNames(namesOf(state), state.request.artists);
 
 /** The artists that the roads belong to. The playlist's own stand in when the sentence has none. */
 export function roadArtists(state: State): PickedArtist[] {
@@ -108,8 +110,9 @@ export function roadArtists(state: State): PickedArtist[] {
     : state.picks;
 }
 
-const sameList = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((name, index) => name === b[index]);
+/** In any order, as it makes no difference to a playlist. Neither list repeats a name. */
+const hasSameNames = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((name) => b.some((other) => isSameName(name, other)));
 
 const withError = (state: State, text: string): State => ({
   ...state,
@@ -193,7 +196,7 @@ function withSpotifyNames(picks: PickedArtist[], asked: string[], found: string[
     );
   }
   // Two typed names were the same artist, so which name became which is unknown.
-  const isUnedited = sameList(
+  const isUnedited = hasSameNames(
     picks.map((pick) => pick.name),
     asked,
   );
@@ -205,14 +208,14 @@ function fail(state: State, error: PlaylistError): State {
     const playlist = state.playlist ?? SAMPLE_PLAYLIST;
     return { ...state, playlist, request: { kind: "failed", error } };
   }
-  const idle = withError({ ...state, request: { kind: "idle" } }, error.message);
+  const refused = withError({ ...state, request: { kind: "refused" } }, error.message);
   const missing = state.picks.findIndex(
     (pick) => error.artist !== undefined && isSameName(pick.name, error.artist),
   );
-  if (missing < 0) return idle;
+  if (missing < 0) return refused;
   // The name goes back in the box, so a spelling mistake can be fixed where it was made.
   return {
-    ...idle,
+    ...refused,
     picks: without(state.picks, missing),
     draft: state.draft || (error.artist ?? ""),
   };
@@ -225,7 +228,7 @@ export function announcementOf(state: State): string {
     return isSample(state) ? `${message} Here is a sample playlist by invented artists.` : message;
   }
   if (viewOf(state) === "loading") return "Building your playlist.";
-  if (!state.playlist || isSample(state)) return "";
+  if (state.request.kind === "refused" || !state.playlist || isSample(state)) return "";
   const { artists, tracks } = state.playlist;
   return `Playlist ready. ${tracks.length} tracks from ${joinNames(artists)}.`;
 }

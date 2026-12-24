@@ -24,8 +24,8 @@ test("offers both downloads, reached from the header", async ({ page }) => {
 
   await page.getByRole("link", { name: "Download the app" }).click();
 
-  await expect(page.getByRole("heading", { name: /Download the app/ })).toBeFocused();
-  await expect(page.getByRole("heading", { name: /Download the app/ })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: /^Get the app/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Get the app/ })).toBeInViewport();
   await expect(page.getByRole("link", { name: "Download for Windows" })).toHaveAttribute(
     "href",
     `${RELEASE}/Common-Ground-Windows.zip`,

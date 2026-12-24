@@ -209,6 +209,25 @@ it("still avoids the tracks already shown after starting over", () => {
   expect(state.shownIds).toEqual(["track-1", "track-2"]);
 });
 
+it.each([
+  ["artist_not_found", "Gorilaz"],
+  ["invalid_request", undefined],
+] as const)("never announces success after %s, also once the visitor types", (code, artist) => {
+  const refused = [start, finish(), ...add("Gorilaz"), start, fail(code, artist)];
+
+  expect(after(...refused).notice).toEqual({ text: "It failed.", isError: true });
+  expect(announcementOf(after(...refused))).toBe("");
+  expect(announcementOf(after(...refused, { type: "typed", text: "Gorillaz" }))).toBe("");
+  expect(announcementOf(after(...refused, start, finish()))).toMatch(/^Playlist ready/);
+});
+
+it("isn't stale when an artist was removed and added back", () => {
+  const state = after(start, finish(), remove(0), ...add("daft punk"));
+
+  expect(isStale(state)).toBe(false);
+  expect(state.notice?.text).toBe("daft punk added.");
+});
+
 it("announces results and failures", () => {
   expect(announcementOf(after(start))).toBe("Building your playlist.");
   expect(announcementOf(after(start, finish()))).toBe(

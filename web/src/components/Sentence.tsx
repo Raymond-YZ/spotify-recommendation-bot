@@ -1,7 +1,9 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 import type { PickedArtist } from "../playlist/state";
+import { joinNames } from "../playlist/text";
 
 const LONG_WORD = 13;
+const OPENING = "Build a playlist from the music shared by";
 
 interface SentenceProps {
   picks: PickedArtist[];
@@ -29,11 +31,14 @@ export function Sentence({ picks, onRemove, fallbackFocus }: SentenceProps) {
     onRemove(index);
   };
 
+  const names =
+    picks.length > 0 ? joinNames(picks.map((pick) => pick.name)) : "the artists you add";
+
   return (
     <div className="sentence">
-      <h1>
-        Build a playlist from the music shared by{" "}
-        {picks.length === 0 && <span className="blank">the artists you add.</span>}
+      {/* A heading can't contain the list, so its label finishes the sentence. */}
+      <h1 aria-label={`${OPENING} ${names}`}>
+        {OPENING} {picks.length === 0 && <span className="blank">the artists you add.</span>}
       </h1>
       <ul ref={list} aria-label="Your artists">
         {picks.map((pick, index) => (

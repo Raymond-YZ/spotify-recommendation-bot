@@ -14,6 +14,7 @@ interface ArtistFormProps {
 
 export function ArtistForm(props: ArtistFormProps) {
   const { draft, notice, isBuilding, inputRef, onType, onAdd, onBuild } = props;
+  const hasNothingToBuild = isBuilding && draft.trim() === "";
   const isInvalid = notice?.isError ?? false;
 
   const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -57,9 +58,9 @@ export function ArtistForm(props: ArtistFormProps) {
       <button
         className="button is-main"
         type="button"
-        aria-disabled={isBuilding}
+        aria-disabled={hasNothingToBuild}
         onClick={() => {
-          if (!isBuilding || draft.trim() !== "") onBuild();
+          if (!hasNothingToBuild) onBuild();
         }}
       >
         Build playlist

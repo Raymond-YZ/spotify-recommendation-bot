@@ -34,14 +34,16 @@ export async function requestPlaylist(
   request: PlaylistRequest,
   signal: AbortSignal,
 ): Promise<Playlist> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+  // One controller for both reasons to stop, as Safari only has AbortSignal.any since 17.4.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+  signal.addEventListener("abort", () => stop.abort(signal.reason));
   try {
     const response = await fetch("/api/playlist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
-      signal: AbortSignal.any([signal, timeout.signal]),
+      signal: stop.signal,
     });
     const body = await readJson(response);
     if (!response.ok) throw toError(body);
@@ -50,7 +52,7 @@ export async function requestPlaylist(
     if (signal.aborted || error instanceof PlaylistError) throw error;
     throw new PlaylistError(
       "unavailable",
-      timeout.signal.aborted
+      stop.signal.aborted
         ? "The playlist took too long to build. Try again in a minute."
         : "Couldn't reach Common Ground. Check your internet connection and try again.",
     );

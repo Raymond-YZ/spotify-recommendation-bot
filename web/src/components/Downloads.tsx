@@ -16,11 +16,11 @@ export function Downloads({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
     <section className="downloads" aria-labelledby="downloads-heading">
       <div>
         <h2 id="downloads-heading" ref={headingRef} tabIndex={-1}>
-          Download the app to keep the playlist
+          Get the app to save playlists to Spotify
         </h2>
         <p>
-          The desktop app saves playlists straight to your Spotify account. It needs Spotify Premium
-          and your own Spotify Client ID, which is free to create.{" "}
+          The desktop app builds playlists the same way and saves them to your account. It needs
+          Spotify Premium and your own Spotify Client ID, which is free to create.{" "}
           <a href="https://github.com/Raymond-YZ/spotify-recommendation-bot#set-up-the-desktop-app">
             How to set it up
           </a>

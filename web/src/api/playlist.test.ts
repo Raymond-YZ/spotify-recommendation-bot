@@ -111,3 +111,12 @@ it("reports a cancelled request as cancelled, not as a failure", async () => {
 
   await expect(result).rejects.toBe(cancel.signal.reason);
 });
+
+it("works in browsers without AbortSignal.any", async () => {
+  vi.spyOn(AbortSignal, "any").mockImplementation(() => {
+    throw new TypeError("AbortSignal.any is not a function");
+  });
+  answer(makePlaylist());
+
+  await expect(requestPlaylist(REQUEST, never())).resolves.toEqual(makePlaylist());
+});

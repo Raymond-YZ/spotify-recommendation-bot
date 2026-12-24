@@ -35,10 +35,12 @@ it("doesn't restart the build that is already running, unless the box has anothe
   const { props, rerender } = setUp({ isBuilding: true });
   const button = screen.getByRole("button", { name: "Build playlist" });
 
+  expect(button).toHaveAttribute("aria-disabled", "true");
   await userEvent.click(button);
   expect(props.onBuild).not.toHaveBeenCalled();
 
   rerender(<ArtistForm {...props} draft="MGMT" />);
+  expect(button).toHaveAttribute("aria-disabled", "false");
   await userEvent.click(button);
   expect(props.onBuild).toHaveBeenCalledOnce();
 });

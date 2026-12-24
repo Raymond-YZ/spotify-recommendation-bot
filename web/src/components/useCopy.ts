@@ -15,6 +15,10 @@ export function useCopy(tracks: Track[]) {
   const kind = isTouchDevice() ? "text" : "links";
   const [latest, setLatest] = useState<{ tracks: Track[]; result: CopyResult } | null>(null);
 
+  // The result is only about the tracks it was made from. Forgotten and not just hidden, or it
+  // would come back, and take the focus, when a failed build brings the same tracks back.
+  if (latest && latest.tracks !== tracks) setLatest(null);
+
   const copy = async () => {
     const text = kind === "links" ? asLinks(tracks) : asText(tracks);
     const isCopied = await writeToClipboard(text);
@@ -25,7 +29,6 @@ export function useCopy(tracks: Track[]) {
   return {
     kind,
     copy,
-    // The result is only about the tracks it was made from, so a new playlist hides it.
     result: latest?.tracks === tracks ? latest.result : null,
     dismiss: () => setLatest(null),
   } as const;

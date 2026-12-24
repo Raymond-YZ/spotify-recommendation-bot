@@ -30,7 +30,8 @@ it("explains a wait in steps, honestly", () => {
   vi.useFakeTimers();
   show(start);
   expect(screen.getByText(/Looking up who is near/)).toBeInTheDocument();
-  expect(screen.getAllByRole("listitem")).toHaveLength(12);
+  expect(document.querySelectorAll(".is-placeholder")).toHaveLength(12);
+  expect(screen.queryAllByRole("listitem")).toHaveLength(0);
 
   act(() => void vi.advanceTimersByTime(4_000));
   expect(screen.getByText(/one lookup a second/)).toBeInTheDocument();
@@ -189,4 +190,28 @@ it("doesn't offer to swap a real playlist for the sample", () => {
   show(start, finish, start, fail);
 
   expect(screen.queryByRole("button", { name: "Show a sample playlist" })).toBeNull();
+});
+
+it("doesn't bring the copy note back when the next build fails", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("Refused"));
+  const page = (...actions: Action[]) => (
+    <Results
+      state={[start, finish, ...actions].reduce(reduce, initialState)}
+      sectionRef={createRef()}
+      onBuild={vi.fn()}
+      onRestart={vi.fn()}
+    />
+  );
+  // One playlist object throughout, as on the page.
+  const { rerender } = render(page());
+  await user.click(button("Copy for Spotify"));
+  expect(screen.getByRole("textbox")).toBeInTheDocument();
+
+  rerender(page(start));
+  rerender(page(start, fail));
+
+  expect(screen.getByText("It is down.")).toBeInTheDocument();
+  expect(screen.getByText("Electric Feel")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
