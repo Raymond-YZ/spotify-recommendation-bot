@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 import requests
@@ -218,6 +219,24 @@ async def test_a_broken_request_does_not_stop_the_sign_in(
         assert (await server.answer())["code"] == "1"
 
     assert not unhandled
+
+
+async def test_dropped_connections_do_not_lose_the_answer(
+    unused_tcp_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def dropped(*_: object) -> None:
+        raise ConnectionResetError
+
+    server = RedirectServer(f"http://127.0.0.1:{unused_tcp_port}/callback", "state")
+    reader = asyncio.StreamReader()
+    reader.feed_data(b"GET /callback?code=1&state=state HTTP/1.1\r\n")
+    writer = Mock(drain=dropped)
+    await server._handle(reader, writer)
+    assert (await server.answer())["code"] == "1"
+
+    monkeypatch.setattr(reader, "readline", dropped)
+    await server._handle(reader, writer)
+    assert writer.close.call_count == 2
 
 
 async def test_no_browser_is_explained(

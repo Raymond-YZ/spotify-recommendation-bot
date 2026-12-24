@@ -45,6 +45,6 @@ uv run mypy --strict src
 
 The tests use made-up Spotify and Last.fm replies, so they need no keys. To build the app on Windows or macOS, run `uv run pyinstaller common-ground.spec`.
 
-To release, update the version in `pyproject.toml` and push a matching tag, such as `v2.0.0`. GitHub Actions runs the tests, builds both apps and publishes them.
+To release, set the version with `uv version 2.0.1`, commit `pyproject.toml` and `uv.lock`, and push a matching tag, such as `v2.0.1`. GitHub Actions runs the tests, builds both apps and publishes them.
 
 Common Ground isn't made or endorsed by Spotify or Last.fm.

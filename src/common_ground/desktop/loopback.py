@@ -5,6 +5,7 @@ be cancelled, gives up after a while, and ignores requests that are not the answ
 """
 
 import asyncio
+import contextlib
 from collections.abc import Mapping
 from http import HTTPStatus
 from types import TracebackType
@@ -54,7 +55,7 @@ class RedirectServer:
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             answer = self._read_answer(await reader.readline())
-        except ValueError:  # A line that is too long, or an address that isn't one.
+        except (ValueError, ConnectionError):  # A line too long, a bad address, or nobody there.
             answer = None
         if answer is None:
             await _reply(writer, HTTPStatus.NOT_FOUND, "There is nothing here.")
@@ -83,5 +84,6 @@ async def _reply(writer: asyncio.StreamWriter, status: HTTPStatus, message: str)
         "Connection: close\r\n\r\n"
     )
     writer.write(head.encode() + body)
-    await writer.drain()
+    with contextlib.suppress(ConnectionError):  # The answer counts even if the browser has left.
+        await writer.drain()
     writer.close()
