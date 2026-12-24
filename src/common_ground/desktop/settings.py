@@ -1,26 +1,25 @@
-"""The person's own keys, kept in their config folder and never in the app's folder."""
+"""The person's own settings, kept in their config folder and never in the app's folder."""
 
 import json
 import os
 import sys
 import tempfile
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 APP_FOLDER = "Common Ground"
 FILE_NAME = "settings.json"
-ENVIRONMENT = {"client_id": "SPOTIFY_CLIENT_ID", "lastfm_key": "LASTFM_API_KEY"}
+ENVIRONMENT = {"client_id": "SPOTIFY_CLIENT_ID"}
 
 
 @dataclass(frozen=True, slots=True)
 class Settings:
     client_id: str = ""
-    lastfm_key: str = field(default="", repr=False)
 
     @property
     def complete(self) -> bool:
-        return bool(self.client_id and self.lastfm_key)
+        return bool(self.client_id)
 
 
 def config_dir_for(platform: str, env: Mapping[str, str], home: Path) -> Path:

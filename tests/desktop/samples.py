@@ -1,4 +1,4 @@
-"""Invented music, and a stand-in for Spotify and Last.fm."""
+"""Invented music, and a stand-in for Spotify and ListenBrainz."""
 
 import asyncio
 from collections.abc import Collection, Sequence

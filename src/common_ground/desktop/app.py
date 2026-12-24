@@ -245,7 +245,7 @@ class App:
         on_done: Callable[[T], None],
     ) -> None:
         if not self._settings.complete:
-            self._draw(self.state.refused(job, "Add your two keys in Settings first."))
+            self._draw(self.state.refused(job, "Add your Client ID in Settings first."))
             self._open_settings()
             return
         if self._source is None:

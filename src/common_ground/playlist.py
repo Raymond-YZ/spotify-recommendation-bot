@@ -11,7 +11,7 @@ from common_ground.engine import (
     rank_similar,
     select_neighbours,
 )
-from common_ground.lastfm import LastFmClient
+from common_ground.listenbrainz import ListenBrainzClient
 from common_ground.models import Artist, CommonGroundError, Pick, Playlist
 from common_ground.spotify import SpotifyClient
 
@@ -19,7 +19,7 @@ MAX_ARTISTS = 5
 _SIMILAR_ARTISTS = 10
 """Enough to fill their half of the playlist, with spares so that shuffling changes it."""
 _AT_ONCE = 4
-"""Quick, without setting off the rate limits of Spotify and Last.fm."""
+"""Quick, without setting off Spotify's rate limit."""
 _NAME_LIMIT = 100
 _DESCRIPTION_LIMIT = 300
 
@@ -27,7 +27,7 @@ _DESCRIPTION_LIMIT = 300
 async def build_playlist(
     names: Sequence[str],
     spotify: SpotifyClient,
-    lastfm: LastFmClient,
+    listenbrainz: ListenBrainzClient,
     *,
     rng: random.Random,
     just_shown: Collection[str] = (),
@@ -39,8 +39,7 @@ async def build_playlist(
     found = await _run_all(spotify.find_artist, _clean(names))
     artists = tuple({artist.id: artist for artist in found}.values())
 
-    matches = await _run_all(lastfm.similar_to, [artist.name for artist in artists])
-    ranked = rank_similar(dict(zip((artist.name for artist in artists), matches, strict=True)))
+    ranked = rank_similar(await listenbrainz.similar_to(artists))
 
     # One artist has to fill half the playlist alone, and again with other tracks on a shuffle.
     pages = 2 if len(artists) == 1 else 1

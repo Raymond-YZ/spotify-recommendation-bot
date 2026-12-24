@@ -45,7 +45,7 @@ class SimilarArtist:
 
 
 def normalise(text: str) -> str:
-    """Spotify, Last.fm and people spell one name differently, so compare names in this form."""
+    """Services and people spell one name differently, so compare names in this form."""
     plain = _LATIN_ACCENTS.sub("", unicodedata.normalize("NFKD", text)).translate(_PUNCTUATION)
     return " ".join(plain.casefold().split())
 
@@ -58,7 +58,7 @@ def recording_key(track: Track) -> tuple[str, str]:
 def rank_similar(similar: Mapping[str, Iterable[tuple[str, float]]]) -> list[SimilarArtist]:
     """Rank the artists near the typed ones, those near the most typed artists first.
 
-    `similar` maps each typed artist to Last.fm's (name, match score) pairs.
+    `similar` maps each typed artist to (name, score) pairs.
     """
     typed = {normalise(name) for name in similar}
     names: dict[str, str] = {}

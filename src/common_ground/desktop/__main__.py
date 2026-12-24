@@ -14,7 +14,7 @@ from common_ground.desktop.theme import use_real_pixels
 
 
 def connect(settings: Settings, on_waiting: Callable[[bool], None]) -> Connection:
-    return Connection(settings, SignIn(settings.client_id, on_waiting=on_waiting))
+    return Connection(SignIn(settings.client_id, on_waiting=on_waiting))
 
 
 def main(arguments: Sequence[str] | None = None) -> None:
@@ -29,7 +29,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
     use_real_pixels()
     root = tk.Tk(className="Common Ground")
     if smoke_test:
-        app = App(root, Settings("smoke", "test"), connect, webbrowser.open)
+        app = App(root, Settings("smoke"), connect, webbrowser.open)
         root.update()
         app.close()
         return

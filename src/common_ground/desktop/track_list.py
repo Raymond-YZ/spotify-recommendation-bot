@@ -22,7 +22,7 @@ class TrackList(ScrollArea):
             widget.destroy()
         self.links = [self._add_row(pick) for pick in playlist.picks]
         self._add_line()
-        credit = "Tracks from Spotify, similar artists from Last.fm"
+        credit = "Tracks from Spotify, similar artists from ListenBrainz"
         source = Text(self.inside, credit, self._theme.text, SOFT)
         source.pack(fill="x", pady=self._theme.px(12))
         self.to_top()

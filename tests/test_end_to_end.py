@@ -1,4 +1,4 @@
-"""Uses the whole app as a person would. Only Spotify, Last.fm and the browser are invented."""
+"""Uses the whole app as a person would. Only Spotify, ListenBrainz and the browser are invented."""
 
 import asyncio
 import base64
@@ -17,6 +17,7 @@ import requests
 from desktop.browser import FakeBrowser
 from desktop.window import Window, dialogs, texts
 
+from common_ground import listenbrainz
 from common_ground.desktop import auth, settings
 from common_ground.desktop.auth import SignIn
 from common_ground.desktop.connection import Connection
@@ -30,11 +31,12 @@ ARTISTS = {*NEIGHBOURS, *(name for names in NEIGHBOURS.values() for name in name
 
 
 class FakeInternet:
-    """Spotify and Last.fm, which refuse what the real ones refuse."""
+    """Spotify and ListenBrainz, which refuse what the real ones refuse."""
 
     def __init__(self) -> None:
         self.token = "first token"
-        self.lastfm_key = "lastfm key"
+        self.similar_status = 200
+        self.similar_requests = 0
         self.refusal: httpx.Response | None = None
         """What Spotify answers instead, when it is set."""
         self.stuck = False
@@ -45,8 +47,12 @@ class FakeInternet:
         self.reached.set()
         if self.stuck:
             await asyncio.sleep(60)
-        if request.url.host == "ws.audioscrobbler.com":
-            return self._similar(request.url.params)
+        if request.url.host in ("musicbrainz.org", "labs.api.listenbrainz.org"):
+            self.similar_requests += 1
+            assert "github.com" in request.headers["User-Agent"]
+            if request.url.host == "musicbrainz.org":
+                return self._links(request.url.params.get_list("resource"))
+            return self._similar(request.url.params["artist_mbids"])
         assert request.url.host == "api.spotify.com"
         if self.refusal:
             return self.refusal
@@ -62,12 +68,18 @@ class FakeInternet:
                 return httpx.Response(201, json={"snapshot_id": "snapshot"})
         return httpx.Response(404, json={"error": {"status": 404}})
 
-    def _similar(self, asked: httpx.QueryParams) -> httpx.Response:
-        if asked["api_key"] != self.lastfm_key:
-            return httpx.Response(403, json={"error": 10, "message": "Invalid API key"})
-        near = NEIGHBOURS.get(asked["artist"], ())
-        matches = [{"name": name, "match": "0.5"} for name in near]
-        return httpx.Response(200, json={"similarartists": {"artist": matches}})
+    def _links(self, resources: list[str]) -> httpx.Response:
+        urls = [
+            {"resource": link, "relations": [{"artist": {"id": f"mb {name}"}}]}
+            for link in resources
+            if (name := link.partition("/artist/id of ")[2]) in ARTISTS
+        ]
+        return httpx.Response(200, json={"urls": urls})
+
+    def _similar(self, musicbrainz_id: str) -> httpx.Response:
+        near = NEIGHBOURS.get(musicbrainz_id.removeprefix("mb "), ())
+        matches = [{"name": name, "score": 50} for name in near]
+        return httpx.Response(self.similar_status, json=matches)
 
     def _search(self, asked: httpx.QueryParams) -> httpx.Response:
         if int(asked["limit"]) > 10:
@@ -152,7 +164,7 @@ class Person(Window):
             http=self.accounts,
             redirect_uri=self._redirect_uri,
         )
-        return Connection(settings, sign_in, httpx.MockTransport(self.internet))
+        return Connection(sign_in, httpx.MockTransport(self.internet))
 
     def shuffle(self) -> None:
         self.app.shuffle_button.invoke()
@@ -162,12 +174,11 @@ class Person(Window):
         self.app.save_button.invoke()
         self.settle()
 
-    def enter_keys(self, client_id: str, lastfm_key: str) -> None:
+    def enter_client_id(self, client_id: str) -> None:
         self.wait_until(lambda: bool(dialogs(self.root)))
         [dialog] = dialogs(self.root)
-        for field, value in ((dialog.client_id, client_id), (dialog.lastfm_key, lastfm_key)):
-            field.entry.delete(0, "end")
-            field.entry.insert(0, value)
+        dialog.client_id.entry.delete(0, "end")
+        dialog.client_id.entry.insert(0, client_id)
         dialog.save_button.invoke()
 
     @property
@@ -180,6 +191,11 @@ class Person(Window):
         return str(self.app.build_message.cget("text"))
 
 
+@pytest.fixture(autouse=True)
+def no_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(listenbrainz, "_PAUSE", 0)
+
+
 @pytest.fixture
 def new_person(root: tk.Tk, config_folder: Path, unused_tcp_port: int) -> Iterator[Person]:
     person = Person(root, unused_tcp_port)
@@ -189,8 +205,8 @@ def new_person(root: tk.Tk, config_folder: Path, unused_tcp_port: int) -> Iterat
 
 @pytest.fixture
 def person(root: tk.Tk, config_folder: Path, unused_tcp_port: int) -> Iterator[Person]:
-    """Someone who has entered their keys."""
-    settings.save(Settings("client", "lastfm key"))
+    """Someone who has entered their Client ID."""
+    settings.save(Settings("client"))
     person = Person(root, unused_tcp_port)
     yield person
     person.app.close()
@@ -206,7 +222,7 @@ def save_token(name: str, expires_in: int) -> None:
 
 def test_from_the_first_run_to_a_saved_playlist(new_person: Person) -> None:
     person = new_person
-    person.enter_keys("client", "lastfm key")
+    person.enter_client_id("client")
 
     person.build("Etta Corvane, Slow Ferry Kids")
     first = person.shown
@@ -218,6 +234,7 @@ def test_from_the_first_run_to_a_saved_playlist(new_person: Person) -> None:
     second = person.shown
     assert len(second) == 12
     assert first.isdisjoint(second)
+    assert person.internet.similar_requests == 3, "A shuffle asks ListenBrainz for nothing new"
 
     person.save()
     [playlist] = person.internet.saved.values()
@@ -275,23 +292,22 @@ def test_too_many_requests_are_explained_and_the_list_stays(person: Person) -> N
     assert person.shown.isdisjoint(before)
 
 
-def test_a_bad_lastfm_key_is_explained_and_can_be_replaced(person: Person) -> None:
-    person.internet.lastfm_key = "another key"
+def test_a_listenbrainz_failure_is_explained_and_can_be_retried(person: Person) -> None:
+    person.internet.similar_status = 500
     person.build()
-    assert person.build_message.startswith("Last.fm didn't accept the API key.")
+    assert person.build_message.startswith("ListenBrainz, which finds similar artists, had a")
+    assert person.shown == set()
 
-    person.app.settings_button.invoke()
-    person.enter_keys("client", "another key")
+    person.internet.similar_status = 200
     person.build()
 
     assert len(person.shown) == 12
-    assert len(person.browser.opened) == 1, "A new Last.fm key keeps the Spotify sign-in"
 
 
 def test_closing_during_a_request_ends_cleanly(
     root: tk.Tk, config_folder: Path, unused_tcp_port: int
 ) -> None:
-    settings.save(Settings("client", "lastfm key"))
+    settings.save(Settings("client"))
     person = Person(root, unused_tcp_port)
     save_token(person.internet.token, expires_in=3600)
     person.internet.stuck = True

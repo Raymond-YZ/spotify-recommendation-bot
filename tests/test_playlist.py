@@ -5,12 +5,12 @@ from collections import Counter
 import httpx
 import pytest
 
-from common_ground.lastfm import LastFmClient
+from common_ground import listenbrainz
+from common_ground.listenbrainz import ListenBrainzClient
 from common_ground.models import (
     Artist,
     ArtistNotFoundError,
     CommonGroundError,
-    NotAllowedError,
     Playlist,
     ServiceError,
 )
@@ -19,19 +19,19 @@ from common_ground.spotify import SpotifyClient
 
 
 class FakeMusic:
-    """Answers for Spotify and Last.fm from a small catalogue, and records what was asked."""
+    """Answers for Spotify and ListenBrainz from a small catalogue, and records what was asked."""
 
     def __init__(
         self,
         similar: dict[str, list[str]],
         without_tracks: tuple[str, ...] = (),
         spellings: dict[str, str] | None = None,
-        lastfm_error: int | None = None,
+        similar_status: int = 200,
     ) -> None:
         self.similar = similar
         self.without_tracks = without_tracks
         self.spellings = spellings or {}
-        self.lastfm_error = lastfm_error
+        self.similar_status = similar_status
         self.artist_searches: list[str] = []
         self.track_searches: list[str] = []
         self.running = 0
@@ -43,18 +43,26 @@ class FakeMusic:
         await asyncio.sleep(0)
         self.running -= 1
         params = request.url.params
-        if request.url.host == "ws.audioscrobbler.com":
-            return self._similar(params["artist"])
+        if request.url.host == "musicbrainz.org":
+            return self._links(params.get_list("resource"))
+        if request.url.host == "labs.api.listenbrainz.org":
+            return self._similar(params["artist_mbids"])
         if params["type"] == "artist":
             return self._artists(params["q"])
         name = params["q"].removeprefix('artist:"').removesuffix('"')
         return self._tracks(name, int(params["offset"]))
 
     def _similar(self, name: str) -> httpx.Response:
-        if self.lastfm_error:
-            return httpx.Response(200, json={"error": self.lastfm_error, "message": "Details"})
-        matches = [{"name": near, "match": "0.5"} for near in self.similar.get(name, [])]
-        return httpx.Response(200, json={"similarartists": {"artist": matches}})
+        matches = [{"name": near, "score": 50} for near in self.similar.get(name, [])]
+        return httpx.Response(self.similar_status, json=matches)
+
+    def _links(self, resources: list[str]) -> httpx.Response:
+        """Use each artist's name as the MusicBrainz id."""
+        urls = [
+            {"resource": link, "relations": [{"artist": {"id": link.partition("/artist/id-")[2]}}]}
+            for link in resources
+        ]
+        return httpx.Response(200, json={"urls": urls})
 
     def _artists(self, query: str) -> httpx.Response:
         self.artist_searches.append(query)
@@ -79,6 +87,11 @@ class FakeMusic:
         return httpx.Response(200, json={"tracks": {"items": items}})
 
 
+@pytest.fixture(autouse=True)
+def no_pauses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(listenbrainz, "_PAUSE", 0)
+
+
 async def build(music: FakeMusic, *names: str, just_shown: tuple[str, ...] = ()) -> Playlist:
     async def get_token() -> str:
         return "a-token"
@@ -87,7 +100,7 @@ async def build(music: FakeMusic, *names: str, just_shown: tuple[str, ...] = ())
         return await build_playlist(
             names,
             SpotifyClient(http, get_token),
-            LastFmClient(http, "a-key"),
+            ListenBrainzClient(http),
             rng=random.Random(1),
             just_shown=just_shown,
         )
@@ -221,10 +234,9 @@ async def test_a_missing_artist_is_reported_by_name() -> None:
     assert caught.value.name == "Nobody"
 
 
-@pytest.mark.parametrize(("code", "error"), [(10, NotAllowedError), (8, ServiceError)])
-async def test_lastfm_failures_are_not_hidden(code: int, error: type[CommonGroundError]) -> None:
-    with pytest.raises(error):
-        await build(FakeMusic({"A": []}, lastfm_error=code), "A")
+async def test_listenbrainz_failures_are_not_hidden() -> None:
+    with pytest.raises(ServiceError):
+        await build(FakeMusic({"A": []}, similar_status=500), "A")
 
 
 async def test_a_failure_stops_the_other_requests() -> None:
@@ -241,9 +253,9 @@ async def test_a_failure_stops_the_other_requests() -> None:
         return "a-token"
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
-        spotify, lastfm = SpotifyClient(http, get_token), LastFmClient(http, "a-key")
+        spotify, similar = SpotifyClient(http, get_token), ListenBrainzClient(http)
         with pytest.raises(ArtistNotFoundError):
-            await build_playlist(["A", "B", "Nobody"], spotify, lastfm, rng=random.Random(1))
+            await build_playlist(["A", "B", "Nobody"], spotify, similar, rng=random.Random(1))
         await asyncio.sleep(0.05)
 
     assert answered == ["Nobody"]

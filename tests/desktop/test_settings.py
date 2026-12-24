@@ -32,18 +32,24 @@ def test_each_platform_has_its_config_folder(
 
 
 def test_saved_settings_load_again() -> None:
-    settings.save(Settings("client", "key"))
+    settings.save(Settings("client"))
 
-    assert settings.load() == Settings("client", "key")
+    assert settings.load() == Settings("client")
 
 
 def test_first_run_has_no_settings() -> None:
     assert not settings.load().complete
 
 
-def test_one_missing_key_is_not_complete() -> None:
-    assert not Settings("client", "").complete
-    assert Settings("client", "key").complete
+def test_a_client_id_is_all_it_needs() -> None:
+    assert Settings("client").complete
+
+
+def test_a_file_from_before_with_a_lastfm_key_still_loads(config_folder: Path) -> None:
+    config_folder.mkdir()
+    (config_folder / "settings.json").write_text('{"client_id": "client", "lastfm_key": "key"}')
+
+    assert settings.load() == Settings("client")
 
 
 @pytest.mark.parametrize("content", ["{", "[]", "null", '{"client_id": 3}', "\ud800"])
@@ -51,37 +57,33 @@ def test_corrupt_file_counts_as_no_settings(config_folder: Path, content: str) -
     config_folder.mkdir()
     (config_folder / "settings.json").write_bytes(content.encode("utf-8", "surrogatepass"))
 
-    assert settings.load() == Settings("", "")
+    assert settings.load() == Settings("")
 
 
 def test_environment_wins_over_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings.save(Settings("from file", "from file"))
-    monkeypatch.setenv("LASTFM_API_KEY", "from environment")
+    settings.save(Settings("from file"))
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "from environment")
 
-    assert settings.load() == Settings("from file", "from environment")
-    assert settings.set_by_environment() == {"lastfm_key"}
+    assert settings.load() == Settings("from environment")
+    assert settings.set_by_environment() == {"client_id"}
 
 
-def test_saving_keeps_environment_keys_out_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    settings.save(Settings("old", "from file"))
-    monkeypatch.setenv("LASTFM_API_KEY", "from environment")
-    settings.save(Settings("new", "from environment"))
-    monkeypatch.delenv("LASTFM_API_KEY")
+def test_saving_keeps_environment_values_out_of_the_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings.save(Settings("from file"))
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "from environment")
+    settings.save(Settings("from environment"))
+    monkeypatch.delenv("SPOTIFY_CLIENT_ID")
 
-    assert settings.load() == Settings("new", "from file")
+    assert settings.load() == Settings("from file")
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no owner-only file mode")
 def test_file_is_readable_only_by_its_owner(config_folder: Path) -> None:
-    settings.save(Settings("client", "key"))
-    settings.save(Settings("client", "another key"))
+    settings.save(Settings("client"))
+    settings.save(Settings("another client"))
 
     file = config_folder / "settings.json"
     assert stat.S_IMODE(file.stat().st_mode) == 0o600
     assert stat.S_IMODE(config_folder.stat().st_mode) == 0o700
-    assert json.loads(file.read_text())["lastfm_key"] == "another key"
+    assert json.loads(file.read_text())["client_id"] == "another client"
     assert list(config_folder.iterdir()) == [file]
-
-
-def test_keys_stay_out_of_the_printed_form() -> None:
-    assert "secret" not in repr(Settings("client", "secret"))

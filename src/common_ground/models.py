@@ -65,8 +65,8 @@ class NotAllowedError(CommonGroundError):
 
 
 class TooManyRequestsError(CommonGroundError):
-    """Spotify or Last.fm asked us to slow down."""
+    """One of the services asked us to slow down."""
 
 
 class ServiceError(CommonGroundError):
-    """Spotify or Last.fm failed, or could not be reached."""
+    """One of the services failed, or could not be reached."""

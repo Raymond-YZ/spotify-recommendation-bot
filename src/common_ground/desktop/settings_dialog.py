@@ -1,4 +1,4 @@
-"""Asks for the two keys, and says where to get them."""
+"""Asks for a Spotify Client ID, and says where to get it."""
 
 import tkinter as tk
 from collections.abc import Callable
@@ -9,7 +9,6 @@ from common_ground.desktop.theme import ERROR, RULE, SNOW, SOFT, Theme
 from common_ground.desktop.widgets import Button, Field, Link, ScrollArea, Text
 
 SPOTIFY_PAGE = "https://developer.spotify.com/dashboard"
-LASTFM_PAGE = "https://www.last.fm/api/account/create"
 WIDTH = 580
 
 
@@ -37,7 +36,6 @@ class SettingsDialog(tk.Toplevel):
         self._form.pack(fill="x", padx=theme.px(24), pady=theme.px(20))
         self._build_intro()
         self.client_id = self._build_spotify(current.client_id)
-        self.lastfm_key = self._build_lastfm(current.lastfm_key)
         self._lock_environment_keys()
 
         self.bind("<Escape>", lambda _: self.destroy())
@@ -49,7 +47,7 @@ class SettingsDialog(tk.Toplevel):
 
     def _build_intro(self) -> None:
         Text(self._form, "Settings", self._theme.title).pack(fill="x")
-        self._paragraph("Common Ground needs two keys of your own. They stay on this computer.")
+        self._paragraph("Common Ground needs a Client ID of your own. It stays on this computer.")
 
     def _build_spotify(self, value: str) -> "KeyField":
         self._section("Spotify")
@@ -60,13 +58,6 @@ class SettingsDialog(tk.Toplevel):
         self._build_redirect_uri()
         self._paragraph("3. Copy the app's Client ID and paste it here.")
         return self._key_field("Client ID", value)
-
-    def _build_lastfm(self, value: str) -> "KeyField":
-        self._section("Last.fm")
-        self._paragraph("1. Fill in the form. Only the application name matters.")
-        self._link("Get a Last.fm API key", LASTFM_PAGE)
-        self._paragraph("2. Copy the API key and paste it here.")
-        return self._key_field("API key", value)
 
     def _build_redirect_uri(self) -> None:
         row = tk.Frame(self._form, background=SNOW)
@@ -121,17 +112,15 @@ class SettingsDialog(tk.Toplevel):
         self.sign_out_button.show("Signed out", enabled=False)
 
     def _save(self) -> None:
-        typed = Settings(self.client_id.value, self.lastfm_key.value)
-        self.client_id.complain("" if typed.client_id else "Paste your Client ID here.")
-        self.lastfm_key.complain("" if typed.lastfm_key else "Paste your Last.fm API key here.")
+        typed = Settings(self.client_id.value)
         if not typed.complete:
-            first_empty = self.lastfm_key if typed.client_id else self.client_id
-            first_empty.entry.focus_set()
+            self.client_id.complain("Paste your Client ID here.")
+            self.client_id.entry.focus_set()
             return
         try:
             settings.save(typed)
         except OSError:
-            self.lastfm_key.complain(f"Couldn't save to {settings.config_dir()}.")
+            self.client_id.complain(f"Couldn't save to {settings.config_dir()}.")
             return
         self.destroy()
         self._on_saved(typed)

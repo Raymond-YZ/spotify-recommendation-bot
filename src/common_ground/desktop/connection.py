@@ -1,4 +1,4 @@
-"""Joins the window to Spotify and Last.fm."""
+"""Joins the window to Spotify and ListenBrainz."""
 
 import random
 from collections.abc import Awaitable, Callable, Collection, Sequence
@@ -6,8 +6,7 @@ from typing import Protocol
 
 import httpx
 
-from common_ground.desktop.settings import Settings
-from common_ground.lastfm import LastFmClient
+from common_ground.listenbrainz import ListenBrainzClient, Matches
 from common_ground.models import Playlist, SignInNeededError
 from common_ground.playlist import build_playlist, playlist_description, playlist_name
 from common_ground.spotify import SpotifyClient
@@ -23,19 +22,18 @@ class TokenSource(Protocol):
 class Connection:
     def __init__(
         self,
-        settings: Settings,
         sign_in: TokenSource,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self._settings = settings
         self._sign_in = sign_in
         self._transport = transport
+        self._similar: dict[str, Matches] = {}
 
     async def build(self, names: Sequence[str], just_shown: Collection[str]) -> Playlist:
         async def build(http: httpx.AsyncClient, spotify: SpotifyClient) -> Playlist:
-            lastfm = LastFmClient(http, self._settings.lastfm_key)
+            listenbrainz = ListenBrainzClient(http, self._similar)
             return await build_playlist(
-                names, spotify, lastfm, rng=random.Random(), just_shown=just_shown
+                names, spotify, listenbrainz, rng=random.Random(), just_shown=just_shown
             )
 
         return await self._signed_in(build)

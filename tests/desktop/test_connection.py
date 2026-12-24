@@ -6,7 +6,6 @@ import pytest
 
 from common_ground.desktop import connection
 from common_ground.desktop.connection import Connection
-from common_ground.desktop.settings import Settings
 from common_ground.models import Playlist, SignInNeededError
 
 from .samples import ARTISTS, playlist
@@ -43,7 +42,7 @@ class Library:
         self,
         names: Sequence[str],
         spotify: object,
-        lastfm: object,
+        listenbrainz: object,
         *,
         rng: random.Random,
         just_shown: Collection[str],
@@ -63,7 +62,7 @@ def connect(library: Library, monkeypatch: pytest.MonkeyPatch) -> tuple[Connecti
     monkeypatch.setattr(connection, "build_playlist", library.build_playlist)
     monkeypatch.setattr(connection.SpotifyClient, "save_playlist", save)
     sign_in = FakeSignIn()
-    return Connection(Settings("client", "key"), sign_in), sign_in
+    return Connection(sign_in), sign_in
 
 
 async def test_build_passes_the_tracks_to_avoid(monkeypatch: pytest.MonkeyPatch) -> None:

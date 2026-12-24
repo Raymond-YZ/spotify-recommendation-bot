@@ -1,4 +1,4 @@
-"""Drives the real window with a stand-in for Spotify and Last.fm. Needs a display."""
+"""Drives the real window with a stand-in for Spotify and ListenBrainz. Needs a display."""
 
 import time
 import tkinter as tk
@@ -37,7 +37,7 @@ def click(widget: tk.Misc, at_ms: int) -> None:
 
 @pytest.fixture
 def driver(root: tk.Tk, config_folder: Path) -> Iterator[Driver]:
-    settings.save(Settings("client", "key"))
+    settings.save(Settings("client"))
     driver = Driver(root)
     yield driver
     driver.app.close()
@@ -54,7 +54,7 @@ def test_enter_builds_a_playlist_and_shows_every_track(driver: Driver) -> None:
     assert shown.count("Open in Spotify") == 12
     assert "Loose change choir" in shown
     assert "Near Etta Corvane and Slow Ferry Kids" in shown
-    assert "Tracks from Spotify, similar artists from Last.fm" in shown
+    assert "Tracks from Spotify, similar artists from ListenBrainz" in shown
 
 
 def test_shuffle_avoids_the_tracks_just_shown(driver: Driver) -> None:
@@ -158,7 +158,7 @@ def test_bad_input_never_reaches_the_network(driver: Driver) -> None:
     assert driver.connection.built == []
 
 
-def test_first_run_asks_for_the_keys(root: tk.Tk, config_folder: Path) -> None:
+def test_first_run_asks_for_the_client_id(root: tk.Tk, config_folder: Path) -> None:
     driver = Driver(root)
     driver.wait_until(lambda: bool(dialogs(root)))
     [dialog] = dialogs(root)
@@ -167,21 +167,20 @@ def test_first_run_asks_for_the_keys(root: tk.Tk, config_folder: Path) -> None:
     assert "Paste your Client ID here." in texts(dialog)
 
     dialog.client_id.entry.insert(0, "  client ")
-    dialog.lastfm_key.entry.insert(0, "key")
     dialog.save_button.invoke()
 
-    assert settings.load() == Settings("client", "key")
+    assert settings.load() == Settings("client")
     assert dialogs(root) == []
     driver.app.close()
 
 
-def test_building_without_keys_asks_for_them(root: tk.Tk, config_folder: Path) -> None:
+def test_building_without_a_client_id_asks_for_it(root: tk.Tk, config_folder: Path) -> None:
     driver = Driver(root)
     dialogs(root)[0].destroy()
 
     driver.build()
 
-    assert driver.app.build_message.cget("text") == "Add your two keys in Settings first."
+    assert driver.app.build_message.cget("text") == "Add your Client ID in Settings first."
     assert len(dialogs(root)) == 1
     assert driver.connection.built == []
     driver.app.close()
@@ -247,15 +246,14 @@ def test_sign_out_is_offered_only_when_signed_in(driver: Driver) -> None:
     assert dialog.sign_out_button.cget("state") == "disabled"
 
 
-def test_a_key_from_the_environment_cannot_be_edited(
+def test_a_client_id_from_the_environment_cannot_be_edited(
     driver: Driver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("LASTFM_API_KEY", "from environment")
+    monkeypatch.setenv("SPOTIFY_CLIENT_ID", "from environment")
     driver.app.settings_button.invoke()
     [dialog] = dialogs(driver.root)
 
-    assert dialog.lastfm_key.entry.cget("state") == "disabled"
-    assert dialog.client_id.entry.cget("state") == "normal"
+    assert dialog.client_id.entry.cget("state") == "disabled"
 
 
 def test_keyboard_focus_scrolls_a_track_into_view(driver: Driver) -> None:
@@ -274,7 +272,7 @@ def test_keyboard_focus_scrolls_a_track_into_view(driver: Driver) -> None:
 
 
 def test_closing_while_working_ends_cleanly(root: tk.Tk, config_folder: Path) -> None:
-    settings.save(Settings("client", "key"))
+    settings.save(Settings("client"))
     driver = Driver(root)
     driver.connection.stuck = True
     driver.app.artists.insert(0, "Etta Corvane")
