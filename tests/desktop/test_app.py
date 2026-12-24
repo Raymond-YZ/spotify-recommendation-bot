@@ -84,6 +84,7 @@ def test_only_cancel_can_be_pressed_while_working(driver: Driver) -> None:
     driver.build()
     driver.connection.stuck = True
     driver.app.shuffle_button.invoke()
+    driver.wait_until(lambda: len(driver.connection.built) == 2)
 
     others = (
         driver.app.artists,
@@ -105,6 +106,7 @@ def test_saving_cannot_be_cancelled_halfway(driver: Driver) -> None:
     driver.build()
     driver.connection.stuck = True
     driver.app.save_button.invoke()
+    driver.wait_until(lambda: len(driver.connection.saved) == 1)
 
     assert driver.app.save_button.cget("text") == "Save to Spotify"
     assert str(driver.app.save_button.cget("state")) == "disabled"
@@ -135,6 +137,19 @@ def test_a_double_click_does_not_cancel_the_sign_in_it_started(driver: Driver) -
     assert driver.app.state.in_browser
 
     click(driver.app.build_button, at_ms=3000)
+    assert not driver.app.state.busy
+
+
+def test_a_held_key_does_not_cancel_the_build_it_started(driver: Driver) -> None:
+    driver.connection.stuck = True
+    driver.app.artists.insert(0, "Etta Corvane")
+    driver.app.build_button.focus_force()
+    for at_ms in (1000, 1500, 1530, 1560, 2100):
+        driver.app.build_button.event_generate("<Return>", time=at_ms)
+    driver.wait_until(lambda: len(driver.connection.built) == 1)
+    assert driver.app.state.busy
+
+    driver.app.build_button.event_generate("<Return>", time=3000)
     assert not driver.app.state.busy
 
 

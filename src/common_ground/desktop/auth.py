@@ -42,6 +42,7 @@ class TokenFile(CacheHandler):  # type: ignore[misc]  # spotipy has no types
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._was_read = False
 
     def get_cached_token(self) -> dict[str, Any] | None:
         try:
@@ -49,9 +50,14 @@ class TokenFile(CacheHandler):  # type: ignore[misc]  # spotipy has no types
         except (OSError, ValueError):
             return None
         needed = {"access_token", "refresh_token", "expires_at", "scope"}
-        return token if isinstance(token, dict) and needed <= token.keys() else None
+        if not isinstance(token, dict) or not needed <= token.keys():
+            return None
+        self._was_read = True
+        return token
 
     def save_token_to_cache(self, token_info: dict[str, Any]) -> None:
+        if self._was_read and not self._path.exists():
+            return  # The person signed out while the token was being refreshed.
         write_private(self._path, json.dumps(token_info))
 
 

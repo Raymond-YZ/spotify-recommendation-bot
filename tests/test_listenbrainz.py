@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any
 
 import httpx
@@ -203,12 +204,32 @@ async def test_gives_up_after_five_tries() -> None:
     assert len(requests) == 5
 
 
-async def test_does_not_wait_for_long(pauses: list[float]) -> None:
-    client, _ = answering(httpx.Response(503, headers={"Retry-After": "60"}))
+async def test_never_waits_for_long_not_even_on_the_next_try(pauses: list[float]) -> None:
+    history = History()
+    later = httpx.Response(503, headers={"Retry-After": "60"})
+    client, requests = answering(later, links(SIGUR_ROS), similar(Björk=1), history=history)
 
-    with pytest.raises(TooManyRequestsError):
-        await client.similar_to([SIGUR_ROS])
+    for _ in range(2):
+        with pytest.raises(TooManyRequestsError):
+            await client.similar_to([SIGUR_ROS])
     assert pauses == []
+    assert len(requests) == 1, "It asked for a minute, so it gets one"
+
+    pauses.append(60)  # The clock in these tests moves with the pauses.
+    assert await client.similar_to([SIGUR_ROS]) == {"Sigur Rós": [("Björk", 1.0)]}
+
+
+async def test_a_cancelled_wait_does_not_use_up_a_turn(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def cancelled(_: float) -> None:
+        raise asyncio.CancelledError
+
+    client, _ = answering(links(SIGUR_ROS, MUM), similar(Björk=1))
+    monkeypatch.setattr(listenbrainz.asyncio, "sleep", cancelled)
+    for _ in range(3):
+        with pytest.raises(asyncio.CancelledError):
+            await client.similar_to([SIGUR_ROS, MUM])
+
+    assert client._history.next_turn["ListenBrainz"] == 101
 
 
 @pytest.mark.parametrize(

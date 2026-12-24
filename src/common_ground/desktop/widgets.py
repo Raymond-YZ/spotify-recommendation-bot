@@ -1,5 +1,6 @@
 """The few widgets that tkinter lacks, or draws differently on each platform."""
 
+import math
 import tkinter as tk
 from collections.abc import Callable
 from tkinter import font, ttk
@@ -88,11 +89,21 @@ class Link(tk.Label):
         make_pressable(self, command)
 
 
+REPEAT_MS = 700
+"""Key presses this close together count as one held key. Most keyboards wait 500 ms or less before they repeat a key."""
+
+
 def make_pressable(widget: tk.Label, press: Callable[[], object]) -> None:
     """Let a label be pressed with the mouse, Enter or the space bar, as a button can."""
 
-    def on_key(_: Event) -> str:
-        press()
+    last_key = -math.inf
+
+    def on_key(event: Event) -> str:
+        nonlocal last_key
+        repeated = 0 <= event.time - last_key < REPEAT_MS
+        last_key = event.time
+        if not repeated:
+            press()
         return "break"
 
     def on_release(event: Event) -> None:
@@ -104,7 +115,7 @@ def make_pressable(widget: tk.Label, press: Callable[[], object]) -> None:
         widget.bind(key, on_key)
     widget.bind("<Button-1>", lambda _: widget.focus_set())
     widget.bind("<ButtonRelease-1>", on_release)
-    # The second click of a double click could undo the first, once a button turns into Cancel.
+    # Like a held key, a double click could undo what it did, once a button turns into Cancel.
     widget.bind("<Double-ButtonRelease-1>", lambda _: None)
 
 

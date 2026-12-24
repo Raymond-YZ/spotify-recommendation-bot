@@ -5,6 +5,7 @@ for a name and address in every request, and for no more than one request a seco
 """
 
 import asyncio
+import math
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -29,6 +30,7 @@ _PAUSE = 1
 _TRIES = 5
 """MusicBrainz turns requests away in busy seconds, so the next one often succeeds."""
 _LONGEST_PAUSE = 5
+"""Past this, telling the person to come back later is kinder than a silent wait."""
 
 type Matches = list[tuple[str, float]]
 """Names of similar artists, with scores from 0 to 1."""
@@ -108,20 +110,17 @@ class ListenBrainzClient:
                 httpx.codes.SERVICE_UNAVAILABLE,
             ):
                 return response
-            pause = _pause_wanted(response)
-            self._history.next_turn[service] = time.monotonic() + pause
-            if pause > _LONGEST_PAUSE:
-                break
-        raise TooManyRequestsError(
-            f"{service}, which finds similar artists, is busy. Wait a minute and try again."
-        )
+            self._history.next_turn[service] = time.monotonic() + _pause_wanted(response)
+        raise _busy(service)
 
     async def _wait_for_turn(self, service: str) -> None:
-        now = time.monotonic()
-        turn = max(now, self._history.next_turn.get(service, now))
-        self._history.next_turn[service] = turn + _PAUSE
-        if turn > now:
-            await asyncio.sleep(turn - now)
+        """Wait, then take the turn. Nothing is taken when the wait is cancelled or too long."""
+        turns = self._history.next_turn
+        while (wait := turns.get(service, -math.inf) - time.monotonic()) > 0:
+            if wait > _LONGEST_PAUSE:
+                raise _busy(service)
+            await asyncio.sleep(wait)
+        turns[service] = time.monotonic() + _PAUSE
 
 
 def _pause_wanted(response: httpx.Response) -> int:
@@ -138,6 +137,12 @@ def _read(service: str, response: httpx.Response) -> Any:
         return response.json()
     except ValueError as error:
         raise _unreadable(service) from error
+
+
+def _busy(service: str) -> TooManyRequestsError:
+    return TooManyRequestsError(
+        f"{service}, which finds similar artists, is busy. Wait a few minutes and try again."
+    )
 
 
 def _unreadable(service: str) -> ServiceError:

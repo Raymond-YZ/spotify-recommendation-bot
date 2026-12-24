@@ -137,6 +137,23 @@ async def test_expired_token_is_refreshed_without_the_browser(
     assert not browser.opened
 
 
+async def test_signing_out_during_a_refresh_stays_signed_out(
+    sign_in: Callable[..., SignIn], token_file: Path
+) -> None:
+    cache(token_file, expires_in=-10)
+    service = FakeTokenService((200, token("refreshed")))
+    answer = service.post
+
+    def sign_out_first(*args: Any, **options: Any) -> Any:
+        auth.sign_out(token_file)
+        return answer(*args, **options)
+
+    service.post = sign_out_first  # type: ignore[method-assign]
+    await sign_in(service, FakeBrowser()).get_token()
+
+    assert not auth.is_signed_in(token_file)
+
+
 async def test_refused_refresh_signs_in_again(
     sign_in: Callable[..., SignIn], token_file: Path
 ) -> None:

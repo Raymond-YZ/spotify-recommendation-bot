@@ -18,8 +18,8 @@ from common_ground.spotify import SpotifyClient
 MAX_ARTISTS = 5
 _SIMILAR_ARTISTS = 10
 """Enough to fill their half of the playlist, with spares so that shuffling changes it."""
-_ROUNDS = 3
-"""How many times that many artists to try, at most."""
+_MOST_TRIED = 30
+"""Some similar artists have no tracks, so others are tried in their place."""
 _AT_ONCE = 4
 """Quick, without setting off Spotify's rate limit."""
 _NAME_LIMIT = 100
@@ -55,7 +55,7 @@ async def build_playlist(
 
     async def similar_picks() -> list[list[Pick]]:
         """Some artists have no tracks under the name we know, so the next ones take their place."""
-        waiting = select_neighbours(ranked, _SIMILAR_ARTISTS * _ROUNDS)
+        waiting = select_neighbours(ranked, _MOST_TRIED)
         found: list[list[Pick]] = []
         while waiting and len(found) < _SIMILAR_ARTISTS:
             missing = _SIMILAR_ARTISTS - len(found)
