@@ -33,7 +33,7 @@ class SettingsDialog(tk.Toplevel):
         self._actions.pack(side="bottom", fill="x")
         self._area.pack(side="top", fill="both", expand=True)
 
-        self._form = tk.Frame(self._area.content, background=SNOW)
+        self._form = tk.Frame(self._area.inside, background=SNOW)
         self._form.pack(fill="x", padx=theme.px(24), pady=theme.px(20))
         self._build_intro()
         self.client_id = self._build_spotify(current.client_id)
@@ -144,7 +144,7 @@ class SettingsDialog(tk.Toplevel):
         self.geometry(f"{width}x{px(320)}")
         self.update_idletasks()  # Text wraps only once it has a width.
         self.update_idletasks()
-        wanted = self._area.content.winfo_reqheight() + self._actions.winfo_reqheight() + px(1)
+        wanted = self._area.inside.winfo_reqheight() + self._actions.winfo_reqheight() + px(1)
         height = min(wanted, root.winfo_screenheight() - px(80))
         x = root.winfo_rootx() + (root.winfo_width() - width) // 2
         self.geometry(f"{width}x{height}+{max(0, x)}+{max(0, root.winfo_rooty())}")

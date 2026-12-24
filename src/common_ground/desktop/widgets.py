@@ -156,14 +156,14 @@ class ScrollArea(tk.Frame):
         )
         bar = ttk.Scrollbar(self, orient="vertical", command=self._canvas.yview)
         self._canvas.configure(yscrollcommand=bar.set)
-        self.content = tk.Frame(self._canvas, background=SNOW)
-        window = self._canvas.create_window(0, 0, anchor="nw", window=self.content)
+        self.inside = tk.Frame(self._canvas, background=SNOW)
+        window = self._canvas.create_window(0, 0, anchor="nw", window=self.inside)
         bar.pack(side="right", fill="y")
         self._canvas.pack(side="left", fill="both", expand=True)
         self._canvas.bind(
             "<Configure>", lambda event: self._canvas.itemconfigure(window, width=event.width)
         )
-        self.content.bind("<Configure>", self._fit)
+        self.inside.bind("<Configure>", self._fit)
         self._listen()
 
     def to_top(self) -> None:
@@ -190,7 +190,7 @@ class ScrollArea(tk.Frame):
         self.winfo_toplevel().bind(sequence, lambda event: self._scroll(pixels(event)), add="+")
 
     def _scroll(self, pixels: int) -> None:
-        if self.content.winfo_height() > self._canvas.winfo_height():
+        if self.inside.winfo_height() > self._canvas.winfo_height():
             self._canvas.yview_scroll(pixels, "units")
 
     def _wheel_pixels(self, event: Event) -> int:
@@ -200,7 +200,7 @@ class ScrollArea(tk.Frame):
 
     def _reveal(self, event: Event) -> None:
         """Scroll to what the keyboard focus moved to."""
-        if not str(event.widget).startswith(f"{self.content}."):
+        if not str(event.widget).startswith(f"{self.inside}."):
             return
         top = event.widget.winfo_rooty() - self._canvas.winfo_rooty()
         below = top + event.widget.winfo_height() - self._canvas.winfo_height()

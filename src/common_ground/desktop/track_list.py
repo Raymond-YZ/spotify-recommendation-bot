@@ -18,18 +18,18 @@ class TrackList(ScrollArea):
         self.links: list[Link] = []
 
     def show(self, playlist: Playlist) -> None:
-        for widget in self.content.winfo_children():
+        for widget in self.inside.winfo_children():
             widget.destroy()
         self.links = [self._add_row(pick) for pick in playlist.picks]
         self._add_line()
-        source = Text(self.content, "Music data from Spotify", self._theme.text, SOFT)
+        source = Text(self.inside, "Music data from Spotify", self._theme.text, SOFT)
         source.pack(fill="x", pady=self._theme.px(12))
         self.to_top()
 
     def _add_row(self, pick: Pick) -> Link:
         px, theme, track = self._theme.px, self._theme, pick.track
         self._add_line()
-        row = tk.Frame(self.content, background=SNOW)
+        row = tk.Frame(self.inside, background=SNOW)
         row.pack(fill="x", pady=px(9))
         row.columnconfigure(0, weight=1)
         for line, text in enumerate(
@@ -47,4 +47,4 @@ class TrackList(ScrollArea):
         return link
 
     def _add_line(self) -> None:
-        tk.Frame(self.content, background=RULE, height=self._theme.px(1)).pack(fill="x")
+        tk.Frame(self.inside, background=RULE, height=self._theme.px(1)).pack(fill="x")
