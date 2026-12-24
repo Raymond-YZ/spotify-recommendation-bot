@@ -73,6 +73,12 @@
   margin-top: 10px;
 }
 
+.how nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
 .how a {
   display: flex;
   align-items: center;

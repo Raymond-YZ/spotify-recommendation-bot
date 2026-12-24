@@ -23,11 +23,11 @@ interface ResultsProps {
   sectionRef: RefObject<HTMLElement | null>;
   onBuild: () => void;
   onRestart: () => void;
-  onOpenSample: () => void;
 }
 
-export function Results({ state, sectionRef, onBuild, onRestart, onOpenSample }: ResultsProps) {
+export function Results({ state, sectionRef, onBuild, onRestart }: ResultsProps) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
   const view = viewOf(state);
   const wait = useWait(view === "loading");
   const tracks = view === "ready" ? (state.playlist?.tracks ?? NO_TRACKS) : NO_TRACKS;
@@ -37,8 +37,13 @@ export function Results({ state, sectionRef, onBuild, onRestart, onOpenSample }:
 
   /** These buttons disappear when pressed, so the heading above the result takes the focus. */
   const thenFocusHeading = (action: () => void) => () => {
-    action();
     heading.current?.focus({ preventScroll: true });
+    action();
+  };
+
+  const closeCopyNote = () => {
+    dismiss();
+    copyButton.current?.focus();
   };
 
   return (
@@ -46,6 +51,7 @@ export function Results({ state, sectionRef, onBuild, onRestart, onOpenSample }:
       className="results wrap"
       ref={sectionRef}
       data-lanes-end
+      data-starts-builds
       aria-labelledby="results-heading"
       aria-busy={view === "loading"}
     >
@@ -66,6 +72,7 @@ export function Results({ state, sectionRef, onBuild, onRestart, onOpenSample }:
             <button
               className="button"
               type="button"
+              ref={copyButton}
               aria-disabled={view === "loading"}
               onClick={() => view === "ready" && void copy()}
             >
@@ -75,25 +82,18 @@ export function Results({ state, sectionRef, onBuild, onRestart, onOpenSample }:
         )}
       </div>
 
-      {view === "loading" && <p className="hint">{WAIT_TEXT[wait]}</p>}
-      {view === "ready" && <ReadyHint state={state} />}
-      <CopyNote result={result} onDismiss={dismiss} />
-
       {state.request.kind === "failed" && (
         <div className="note">
           <p>{state.request.error.message}</p>
-          <div className="results-buttons">
-            <button className="button is-main" type="button" onClick={thenFocusHeading(onBuild)}>
-              Try again
-            </button>
-            {!isShowingSample && (
-              <button className="button" type="button" onClick={thenFocusHeading(onOpenSample)}>
-                Show a sample playlist
-              </button>
-            )}
-          </div>
+          <button className="button is-main" type="button" onClick={thenFocusHeading(onBuild)}>
+            Try again
+          </button>
         </div>
       )}
+      {view === "loading" && <p className="hint">{WAIT_TEXT[wait]}</p>}
+      {view === "ready" && <ReadyHint state={state} />}
+      <CopyNote result={result} onDismiss={closeCopyNote} />
+
       {isShowingSample && state.request.kind !== "failed" && (
         <button className="button is-main" type="button" onClick={thenFocusHeading(onBuild)}>
           Try your artists again
@@ -142,8 +142,6 @@ function headingFor(state: State): string {
       return "No artists yet";
     case "waiting":
       return "No playlist yet";
-    case "failed":
-      return "The playlist didn’t arrive";
     case "loading":
       return "Building your playlist";
     case "ready":

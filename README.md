@@ -30,7 +30,7 @@ Finding similar artists needs no key. The app looks your artists up in [MusicBra
 | [`spotify.py`](src/common_ground/spotify.py), [`listenbrainz.py`](src/common_ground/listenbrainz.py) | Talk to Spotify, MusicBrainz and ListenBrainz, and turn their failures into messages a person can act on. |
 | [`desktop/`](src/common_ground/desktop) | The tkinter window. Sign-in uses PKCE, so the app contains no secret, and requests run in the background so the window never freezes. |
 | [`web/`](web) | The page, in React and TypeScript. |
-| [`src/common_ground/web/`](src/common_ground/web) | The page's API, in FastAPI. It signs in to Spotify with the app's own keys, remembers similar artists for 30 days, and tells visitors what went wrong without details that only help the owner. |
+| [`src/common_ground/web/`](src/common_ground/web) | The page's API, in FastAPI. It signs in to Spotify with the app's own keys, remembers similar artists for 30 days (or one day when it found none), and tells visitors what went wrong without details that only help the owner. |
 | [`worker/`](worker) | Runs the API on Cloudflare Workers, and serves the page beside it. |
 
 The engine depends only on `httpx`, so it runs the same in both places.
@@ -57,7 +57,7 @@ npm run build --prefix web
 uv run python tests/server/page_server.py
 ```
 
-This serves the built page and the real API at `http://localhost:8787`, with invented music services. While it runs, `npm run dev --prefix web` shows changes to the page at once. In `web/`, `npm test` runs the unit tests and `npm run e2e` the browser tests.
+This serves the built page and the real API at `http://localhost:8787`, with invented music services. While it runs, `npm run dev --prefix web` shows changes to the page at once. In `web/`, `npm test` runs the unit tests. The browser tests need `npx playwright install chromium` once. Then `npm run e2e` tests the page with prepared answers, and `npm run e2e:server` tests it with the real API and invented music services.
 
 To run the real Worker on your computer:
 

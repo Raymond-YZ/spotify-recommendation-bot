@@ -48,9 +48,14 @@ export function usePlaylist() {
       if (apply({ type: "removed", index }).picks.length === 0) cancel();
     },
     restart: () => void build(apply({ type: "restarted" })),
-    openSample: () => apply({ type: "sample opened" }),
-    /** Add what is still in the box, then build. Returns false if there is nothing to build. */
-    build(): boolean {
+    /** Build again, whatever is in the box. Returns false if the sentence has no artists. */
+    rebuild(): boolean {
+      if (state.picks.length === 0) return false;
+      void build(state);
+      return true;
+    },
+    /** Add what is in the box, then build. Returns false if there is nothing to build. */
+    addAndBuild(): boolean {
       const next = apply({ type: "added" });
       if (next.notice?.isError || next.picks.length === 0) return false;
       void build(next);

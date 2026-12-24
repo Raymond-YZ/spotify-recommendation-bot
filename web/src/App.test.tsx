@@ -10,6 +10,7 @@ interface Call {
   body: { artists: string[]; justShown: string[] };
   signal: AbortSignal;
   answer: (playlist: Playlist) => Promise<void>;
+  refuse: (status: number, error: object) => Promise<void>;
 }
 
 let calls: Call[];
@@ -24,6 +25,8 @@ beforeEach(() => {
         signal: options.signal,
         answer: async (playlist) =>
           act(async () => resolve(new Response(JSON.stringify(playlist)))),
+        refuse: async (status, error) =>
+          act(async () => resolve(new Response(JSON.stringify({ error }), { status }))),
       });
     });
   });
@@ -82,6 +85,29 @@ it("cancels the build when the last artist goes", async () => {
   expect(screen.getByRole("heading", { name: "No artists yet" })).toBeInTheDocument();
 });
 
+it("moves to the box when there is nothing to build", async () => {
+  render(<App />);
+  for (const name of ["Daft Punk", "Tame Impala", "Gorillaz"]) {
+    await userEvent.click(button(`Remove ${name}`));
+  }
+
+  await userEvent.click(button("Build playlist"));
+
+  expect(screen.getByRole("textbox")).toHaveFocus();
+  expect(calls).toHaveLength(1);
+});
+
+it("brings the playlist into view when a build starts from the form", async () => {
+  render(<App />);
+  await lastCall().answer(makePlaylist());
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 2000));
+
+  await userEvent.click(button("Build playlist"));
+
+  expect(scroll.mock.contexts).toEqual([document.querySelector(".results")]);
+});
+
 it("leaves one running build in strict mode, and none after the page closes", async () => {
   const { unmount } = render(
     <StrictMode>
@@ -93,4 +119,45 @@ it("leaves one running build in strict mode, and none after the page closes", as
   unmount();
 
   expect(calls.every((call) => call.signal.aborted)).toBe(true);
+});
+
+it("doesn't look an unknown name up again on a shuffle", async () => {
+  render(<App />);
+  await lastCall().answer(makePlaylist());
+  await userEvent.type(screen.getByRole("textbox"), "Gorilaz");
+  await userEvent.click(button("Build playlist"));
+  const error = { code: "artist_not_found", message: "No such artist.", artist: "Gorilaz" };
+  await lastCall().refuse(404, error);
+
+  await userEvent.click(button("Shuffle again"));
+
+  expect(lastCall().body.artists).toEqual(["Daft Punk", "Tame Impala", "Gorillaz"]);
+});
+
+it("retries without the text in the box", async () => {
+  render(<App />);
+  await lastCall().refuse(503, { code: "unavailable", message: "It is down." });
+  await userEvent.type(screen.getByRole("textbox"), "Radiohead");
+
+  await userEvent.click(button("Try again"));
+
+  expect(lastCall().body.artists).toEqual(["Daft Punk", "Tame Impala", "Gorillaz"]);
+  expect(screen.getByRole("textbox")).toHaveValue("Radiohead");
+});
+
+it("moves to the box when an update has no artist to look up", async () => {
+  render(<App />);
+  await lastCall().answer(makePlaylist({ artists: ["Gorillaz"] }));
+  await userEvent.click(button("Remove Gorillaz"));
+  await userEvent.type(screen.getByRole("textbox"), "Gorilaz");
+  await userEvent.click(button("Build playlist"));
+  await lastCall().answer(makePlaylist({ artists: ["Gorilaz"] }));
+  await userEvent.click(button("Shuffle again"));
+  await lastCall().refuse(404, { code: "artist_not_found", message: "No.", artist: "Gorilaz" });
+  const requests = calls.length;
+
+  await userEvent.click(button("Update playlist"));
+
+  expect(screen.getByRole("textbox")).toHaveFocus();
+  expect(calls).toHaveLength(requests);
 });

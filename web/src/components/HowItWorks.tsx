@@ -15,7 +15,7 @@ export function HowItWorks() {
       </div>
       <nav aria-label="More about this project">
         <a href="https://github.com/Raymond-YZ/spotify-recommendation-bot">Source code on GitHub</a>
-        <a href="https://raymond-yz-portfolio.raymond-yz.workers.dev">Raymond's portfolio</a>
+        <a href="https://raymond-yz-portfolio.raymond-yz.workers.dev">Raymond’s portfolio</a>
       </nav>
     </section>
   );

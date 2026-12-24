@@ -38,6 +38,8 @@ it("posts the request and returns the playlist", async () => {
   const [url, options] = vi.mocked(fetch).mock.calls[0] ?? [];
   expect(url).toBe("/api/playlist");
   expect(options?.method).toBe("POST");
+  // The server reads nothing else, so that other sites can't make a browser send requests.
+  expect(new Headers(options?.headers).get("Content-Type")).toBe("application/json");
   expect(JSON.parse(String(options?.body))).toEqual(REQUEST);
 });
 

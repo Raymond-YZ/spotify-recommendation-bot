@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { PlaylistError } from "../api/playlist";
+import { type ErrorCode, PlaylistError } from "../api/playlist";
 import { makePlaylist, makeTrack } from "../test-data";
 import { SAMPLE_PLAYLIST } from "./sample";
 import {
@@ -21,7 +21,7 @@ const finish = (changes = {}): Action => ({
   type: "build finished",
   playlist: makePlaylist(changes),
 });
-const fail = (code: "unavailable" | "artist_not_found", artist?: string): Action => ({
+const fail = (code: ErrorCode, artist?: string): Action => ({
   type: "build failed",
   error: new PlaylistError(code, "It failed.", artist),
 });
@@ -114,14 +114,33 @@ it("drops a name that turned out to be a repeat", () => {
   expect(namesOf(after(...typed, finish()))).toEqual(["Daft Punk", "Tame Impala", "Gorillaz"]);
 });
 
-it("remembers the last 100 tracks shown, newest first", () => {
+it("renames nobody when a repeat turned up while the visitor changed the sentence", () => {
+  const state = after(...add("Daft Punk (band)"), start, remove(1), finish());
+
+  expect(namesOf(state)).toEqual(["Daft Punk", "Gorillaz", "Daft Punk (band)"]);
+});
+
+it("drops an artist that was added during the build under Spotify's own name", () => {
+  const typed = [remove(0), remove(0), ...add("daft pnk"), start, ...add("Daft Punk")];
+  const state = after(...typed, finish({ artists: ["Gorillaz", "Daft Punk"] }));
+
+  expect(namesOf(state)).toEqual(["Gorillaz", "Daft Punk"]);
+});
+
+it("remembers at most 100 of the tracks shown, newest first", () => {
   const batch = (name: string) =>
     finish({ tracks: Array.from({ length: 60 }, (_, i) => makeTrack({ id: `${name}${i}` })) });
-  const state = after(start, batch("old"), start, batch("new"), start, batch("new"));
+  const state = after(start, batch("old"), start, batch("new"));
 
   expect(state.shownIds).toHaveLength(100);
   expect(state.shownIds[0]).toBe("new0");
   expect(state.shownIds[60]).toBe("old0");
+});
+
+it("remembers only the last two playlists, so the server never has to repeat the last one", () => {
+  const show = (id: string) => [start, finish({ tracks: [makeTrack({ id })] })];
+
+  expect(after(...show("a"), ...show("b"), ...show("c")).shownIds).toEqual(["c", "b"]);
 });
 
 it("puts a name that Spotify doesn't know back in the box", () => {
@@ -143,15 +162,33 @@ it("doesn't overwrite what the visitor is typing with the unknown name", () => {
   expect(state.draft).toBe("Radio");
 });
 
-it("shows a failure, but keeps the last playlist if there is one", () => {
-  expect(viewOf(after(start, fail("unavailable")))).toBe("failed");
+it("keeps the last playlist when a shuffle fails", () => {
   const shuffled = after(start, finish(), start, fail("unavailable"));
   expect(viewOf(shuffled)).toBe("ready");
+  expect(shuffled.playlist).toEqual(makePlaylist());
   expect(shuffled.request.kind).toBe("failed");
 });
 
+it.each(["unavailable", "too_many_requests"] as const)(
+  "shows the sample with the failure when there is no playlist: %s",
+  (code) => {
+    for (const state of [
+      after(start, fail(code)),
+      after(start, finish(), remove(0), remove(0), remove(0), ...add("A"), start, fail(code)),
+    ]) {
+      expect(state.playlist).toBe(SAMPLE_PLAYLIST);
+      expect(state.request.kind).toBe("failed");
+    }
+  },
+);
+
+it("doesn't show the sample for a problem with what was typed", () => {
+  expect(after(start, fail("invalid_request")).playlist).toBeNull();
+  expect(after(start, fail("artist_not_found", "Gorillaz")).playlist).toBeNull();
+});
+
 it("shows the sample with its own artists and leaves the sentence alone", () => {
-  const state = after(start, fail("unavailable"), { type: "sample opened" });
+  const state = after(start, fail("unavailable"));
 
   expect(viewOf(state)).toBe("ready");
   expect(roadArtists(state).map((artist) => artist.name)).toEqual(SAMPLE_PLAYLIST.artists);
@@ -166,11 +203,34 @@ it("offers the first artists again after everything was removed", () => {
   expect(state.picks).toEqual(initialState.picks);
 });
 
+it("still avoids the tracks already shown after starting over", () => {
+  const state = after(start, finish(), remove(0), remove(0), remove(0), { type: "restarted" });
+
+  expect(state.shownIds).toEqual(["track-1", "track-2"]);
+});
+
 it("announces results and failures", () => {
   expect(announcementOf(after(start))).toBe("Building your playlist.");
   expect(announcementOf(after(start, finish()))).toBe(
     "Playlist ready. 2 tracks from Daft Punk, Tame Impala and Gorillaz.",
   );
-  expect(announcementOf(after(start, fail("unavailable")))).toBe("It failed.");
-  expect(announcementOf(after({ type: "sample opened" }))).toMatch(/invented/);
+  expect(announcementOf(after(start, finish(), start, fail("unavailable")))).toBe("It failed.");
+  expect(announcementOf(after(start, fail("unavailable")))).toBe(
+    "It failed. Here is a sample playlist by invented artists.",
+  );
+});
+
+it("keeps the playlist when Spotify doesn't know the only artist in the sentence", () => {
+  const replaced = [...add("Gorilaz"), remove(0), remove(0), remove(0)];
+  const state = after(start, finish(), ...replaced, start, fail("artist_not_found", "Gorilaz"));
+
+  expect(state.playlist).not.toBeNull();
+  expect(viewOf(state)).toBe("ready");
+  expect(roadArtists(state).map((artist) => artist.name)).toEqual(state.playlist?.artists);
+});
+
+it("shows what is wrong with a request beside the box", () => {
+  const state = after(start, finish(), start, fail("invalid_request"));
+
+  expect(state.notice).toEqual({ text: "It failed.", isError: true });
 });

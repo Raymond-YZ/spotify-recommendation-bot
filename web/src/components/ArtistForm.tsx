@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { Notice } from "../playlist/state";
 
 interface ArtistFormProps {
@@ -16,17 +16,22 @@ export function ArtistForm(props: ArtistFormProps) {
   const { draft, notice, isBuilding, inputRef, onType, onAdd, onBuild } = props;
   const isInvalid = notice?.isError ?? false;
 
-  // A failed lookup arrives seconds later, so it only takes the focus if nothing else has it.
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  // A failed lookup arrives seconds later, so it leaves a visitor alone who has moved on.
   useEffect(() => {
     if (!notice?.isError) return;
     const active = document.activeElement;
-    if (active === document.body || inputRef.current?.form?.contains(active)) {
-      inputRef.current?.focus();
-    }
+    if (active !== document.body && !active?.closest("[data-starts-builds]")) return;
+    // The page may still be gliding down to the playlist, and would carry the message away.
+    window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    inputRef.current?.focus();
+    noticeRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [notice, inputRef]);
 
   return (
     <form
+      data-starts-builds
       onSubmit={(event) => {
         event.preventDefault();
         onAdd();
@@ -59,7 +64,12 @@ export function ArtistForm(props: ArtistFormProps) {
       >
         Build playlist
       </button>
-      <p id="artist-notice" className={isInvalid ? "notice is-error" : "notice"} role="status">
+      <p
+        id="artist-notice"
+        ref={noticeRef}
+        className={isInvalid ? "notice is-error" : "notice"}
+        role="status"
+      >
         {notice?.text}
       </p>
     </form>

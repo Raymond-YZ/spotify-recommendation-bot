@@ -1,8 +1,11 @@
 """Runs the server on Cloudflare: a light front door, and one object that does the work."""
 
+import asyncio
 import logging
 
+from disconnects import with_disconnects
 from fetch_transport import FetchTransport
+from pyodide.ffi import create_proxy
 from workers import DurableObject, Response, WorkerEntrypoint, asgi
 
 from common_ground.web.app import create_app
@@ -51,4 +54,13 @@ class PlaylistServer(DurableObject):
         )
 
     async def fetch(self, request):
-        return await asgi.fetch(self._app, request, self.env, self.ctx)
+        left = asyncio.Event()
+        signal = request.js_object.signal
+        on_abort = create_proxy(lambda _: left.set())
+        signal.addEventListener("abort", on_abort)
+        try:
+            app = with_disconnects(self._app, left)
+            return await asgi.fetch(app, request, self.env, self.ctx)
+        finally:
+            signal.removeEventListener("abort", on_abort)
+            on_abort.destroy()

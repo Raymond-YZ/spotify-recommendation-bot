@@ -14,15 +14,18 @@ import { Slope } from "./road/Slope";
 const NO_TRACKS: Track[] = [];
 
 export function App() {
-  const { state, type, add, remove, build, restart, openSample } = usePlaylist();
+  const { state, type, add, remove, addAndBuild, rebuild, restart } = usePlaylist();
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLElement>(null);
   const downloads = useRef<HTMLHeadingElement>(null);
   const tracks = viewOf(state) === "ready" ? (state.playlist?.tracks ?? NO_TRACKS) : NO_TRACKS;
 
   const buildFromForm = () => {
-    if (build()) bringIntoView(results.current);
+    if (addAndBuild()) bringIntoView(results.current);
     else input.current?.focus();
+  };
+  const buildFromResults = () => {
+    if (!rebuild()) input.current?.focus();
   };
 
   return (
@@ -65,9 +68,8 @@ export function App() {
           <Results
             state={state}
             sectionRef={results}
-            onBuild={build}
+            onBuild={buildFromResults}
             onRestart={restart}
-            onOpenSample={openSample}
           />
         </Slope>
         <div className="night">

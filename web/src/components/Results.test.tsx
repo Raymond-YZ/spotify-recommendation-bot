@@ -16,7 +16,7 @@ const fail: Action = {
 const remove: Action = { type: "removed", index: 0 };
 
 const show = (...actions: Action[]) => {
-  const handlers = { onBuild: vi.fn(), onRestart: vi.fn(), onOpenSample: vi.fn() };
+  const handlers = { onBuild: vi.fn(), onRestart: vi.fn() };
   const state = actions.reduce(reduce, initialState);
   render(<Results state={state} sectionRef={createRef()} {...handlers} />);
   return handlers;
@@ -50,6 +50,40 @@ it("shuffles when ready, but not while loading", async () => {
   expect(loading.onBuild).not.toHaveBeenCalled();
 });
 
+it("copies nothing while loading", async () => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, "writeText");
+  show(start);
+
+  await user.click(button("Copy for Spotify"));
+
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("explains the next wait from the beginning, and hides the note about the last tracks", async () => {
+  const user = userEvent.setup();
+  const page = (...actions: Action[]) => (
+    <Results
+      state={actions.reduce(reduce, initialState)}
+      sectionRef={createRef()}
+      onBuild={vi.fn()}
+      onRestart={vi.fn()}
+    />
+  );
+  vi.useFakeTimers();
+  const { rerender } = render(page(start));
+  act(() => void vi.advanceTimersByTime(4_000));
+  rerender(page(start, finish));
+  vi.useRealTimers();
+  await user.click(button("Copy for Spotify"));
+  expect(screen.getByRole("heading", { name: /copied/ })).toBeInTheDocument();
+
+  rerender(page(start, finish, start));
+
+  expect(screen.queryByRole("heading", { name: /copied/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/Looking up who is near/)).toBeInTheDocument();
+});
+
 it("says whose playlist it still is when the artists have changed", () => {
   show(start, finish, remove);
 
@@ -59,16 +93,14 @@ it("says whose playlist it still is when the artists have changed", () => {
   expect(button("Update playlist")).toBeInTheDocument();
 });
 
-it("offers a retry and the sample after a failure, and moves the focus to the heading", async () => {
-  const { onBuild, onOpenSample } = show(start, fail);
+it("offers a retry after a failure, and moves the focus to the heading", async () => {
+  const { onBuild } = show(start, fail);
   expect(screen.getByText("It is down.")).toBeInTheDocument();
 
-  await userEvent.click(button("Show a sample playlist"));
-  expect(onOpenSample).toHaveBeenCalledOnce();
-  expect(heading()).toHaveFocus();
-
   await userEvent.click(button("Try again"));
+
   expect(onBuild).toHaveBeenCalledOnce();
+  expect(heading()).toHaveFocus();
 });
 
 it("keeps the last playlist on the page when a shuffle fails", () => {
@@ -79,12 +111,12 @@ it("keeps the last playlist on the page when a shuffle fails", () => {
 });
 
 it("labels the sample and doesn't let it be copied", () => {
-  show(start, fail, { type: "sample opened" });
+  show(start, fail);
 
   expect(heading()).toHaveTextContent("Sample playlist");
   expect(screen.getByText(/are invented/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Copy/ })).not.toBeInTheDocument();
-  expect(button("Try your artists again")).toBeInTheDocument();
+  expect(button("Try again")).toBeInTheDocument();
 });
 
 it("offers the first artists again when there are none", async () => {
@@ -140,4 +172,21 @@ it("selects the text when the browser refuses to copy", async () => {
   expect(box).toHaveFocus();
   expect(box).toHaveAttribute("readonly");
   expect(box.selectionEnd - box.selectionStart).toBe(box.value.length);
+});
+
+it("doesn't lose the focus when the note is closed", async () => {
+  const user = userEvent.setup();
+  show(start, finish);
+  await user.click(button("Copy for Spotify"));
+
+  await user.click(button("Close"));
+
+  expect(document.body).not.toHaveFocus();
+  expect(button("Copy for Spotify")).toHaveFocus();
+});
+
+it("doesn't offer to swap a real playlist for the sample", () => {
+  show(start, finish, start, fail);
+
+  expect(screen.queryByRole("button", { name: "Show a sample playlist" })).toBeNull();
 });

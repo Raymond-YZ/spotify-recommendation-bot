@@ -21,7 +21,7 @@ export function Downloads({ headingRef }: { headingRef: RefObject<HTMLHeadingEle
         <p>
           The desktop app saves playlists straight to your Spotify account. It needs Spotify Premium
           and your own Spotify Client ID, which is free to create.{" "}
-          <a href="https://github.com/Raymond-YZ/spotify-recommendation-bot#set-up">
+          <a href="https://github.com/Raymond-YZ/spotify-recommendation-bot#set-up-the-desktop-app">
             How to set it up
           </a>
         </p>

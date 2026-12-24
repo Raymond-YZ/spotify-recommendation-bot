@@ -11,6 +11,7 @@ class StillResizeObserver {
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", StillResizeObserver);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("scrollTo", () => undefined);
   Element.prototype.scrollIntoView = () => undefined;
 });
 

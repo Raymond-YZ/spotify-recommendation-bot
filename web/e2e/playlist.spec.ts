@@ -161,19 +161,17 @@ test("shows a labelled sample when unavailable, then tries again", async ({ page
     count === 0 ? failure(503, "unavailable", "Spotify isn't answering.") : {},
   );
   await page.goto("/");
+
   await expect(page.locator(".note").getByText("Spotify isn't answering.")).toBeVisible();
-  await expectRoadsMeetTracks(page);
-
-  await button(page, "Show a sample playlist").click();
-
-  await expect(page.getByRole("heading", { name: "Sample playlist" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Sample playlist" })).toBeVisible();
   await expect(page.getByText(/These artists and tracks are invented/)).toBeVisible();
   await expect(page.getByText("Bicycle in the hallway")).toBeVisible();
   await expect(button(page, /^Copy/)).toHaveCount(0);
   await expect(tracks(page)).toHaveCount(0);
   await expectRoadsMeetTracks(page);
 
-  await button(page, "Try your artists again").click();
+  await button(page, "Try again").click();
+  await expect(page.getByRole("heading", { name: "Your playlist" })).toBeFocused();
   await expectReady(page);
   await expect(page.getByText("Bicycle in the hallway")).toHaveCount(0);
 });
@@ -217,4 +215,21 @@ test("selects the text when the browser refuses to copy", async ({ page }) => {
   await expect(text).toHaveJSProperty("readOnly", true);
   const selected = await page.evaluate(() => String(getSelection()));
   expect(selected.trim().split("\n")).toHaveLength(12);
+});
+
+test("shows what is wrong with a request beside the box, also after a shuffle", async ({
+  page,
+}) => {
+  await mockApi(page, (_, count) =>
+    count === 1 ? failure(422, "invalid_request", "That name can't be used.") : {},
+  );
+  await page.goto("/");
+  await expectReady(page);
+
+  await button(page, "Shuffle again").click();
+
+  await expect(box(page)).toBeFocused();
+  await expect(page.locator("#artist-notice")).toHaveText("That name can't be used.");
+  await expect(page.locator("#artist-notice")).toBeInViewport();
+  await expectReady(page);
 });

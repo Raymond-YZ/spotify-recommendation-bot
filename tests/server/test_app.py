@@ -97,6 +97,15 @@ async def test_explains_what_is_wrong_with_a_request(
     assert not services.asked["musicbrainz.org"]
 
 
+async def test_explains_a_body_that_is_not_text(page: httpx.AsyncClient) -> None:
+    headers = {"Content-Type": "application/json"}
+
+    response = await page.post("/api/playlist", content=b"\xff", headers=headers)
+
+    assert error_of(response) == INVALID
+    assert "can't read" in response.json()["error"]["message"]
+
+
 @pytest.mark.parametrize("kind", ["text/plain", "application/x-www-form-urlencoded", ""])
 async def test_reads_only_json(page: httpx.AsyncClient, kind: str) -> None:
     """Another site can make a visitor's browser send the other types, but not JSON."""
@@ -106,14 +115,20 @@ async def test_reads_only_json(page: httpx.AsyncClient, kind: str) -> None:
     assert error_of(await page.post("/api/playlist", content=body, headers=headers)) == INVALID
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "status"),
-    [("GET", "/api/nope", 404), ("GET", "/api/playlist", 405), ("GET", "/docs", 404)],
-)
-async def test_other_addresses_are_refused_as_json(
-    page: httpx.AsyncClient, method: str, path: str, status: int
-) -> None:
-    assert error_of(await page.request(method, path)) == (status, "invalid_request")
+@pytest.mark.parametrize("path", ["/api/nope", "/docs"])
+async def test_other_addresses_are_refused_as_json(page: httpx.AsyncClient, path: str) -> None:
+    response = await page.get(path)
+
+    assert error_of(response) == (404, "invalid_request")
+    assert "nothing at this address" in response.json()["error"]["message"]
+
+
+async def test_other_methods_are_refused_as_json(page: httpx.AsyncClient) -> None:
+    response = await page.get("/api/playlist")
+
+    assert error_of(response) == (405, "invalid_request")
+    assert response.headers["Allow"] == "POST"
+    assert "kind of request" in response.json()["error"]["message"]
 
 
 async def test_other_sites_may_not_read_answers(page: httpx.AsyncClient) -> None:
@@ -173,6 +188,47 @@ async def test_gives_up_before_the_page_does(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(web_app, "_BUILD_TIMEOUT_S", 0.01)
     async with visitor(httpx.MockTransport(stuck)) as page:
         assert error_of(await ask(page, "Etta")) == UNAVAILABLE
+
+
+async def test_stops_when_the_visitor_leaves(caplog: pytest.LogCaptureFixture) -> None:
+    """Over ASGI itself, as httpx can't leave halfway."""
+    asked, left, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def stuck(_: httpx.Request) -> httpx.Response:
+        asked.set()
+        try:
+            await asyncio.sleep(60)
+        finally:
+            stopped.set()
+        raise AssertionError
+
+    body = [{"type": "http.request", "body": b'{"artists": ["Etta"]}', "more_body": False}]
+
+    async def receive() -> dict[str, Any]:
+        if body:
+            return body.pop()
+        await left.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(_: Any) -> None:
+        pass
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/playlist",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+    }
+    app = create_app(httpx.MockTransport(stuck), KEYS)
+    visit = asyncio.create_task(app(scope, receive, send))  # type: ignore[arg-type]
+    await asked.wait()
+    assert not stopped.is_set()
+    left.set()
+    await asyncio.wait_for(visit, 1)
+
+    assert stopped.is_set()
+    assert not [record for record in caplog.records if record.name.startswith("common_ground")]
 
 
 async def test_visitors_at_the_same_moment_share_token_and_lookups(

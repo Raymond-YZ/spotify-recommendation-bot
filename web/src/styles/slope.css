@@ -6,7 +6,7 @@
 .hill-space {
   position: relative;
   height: var(--hill);
-  background: linear-gradient(var(--sky-low) 0 80px, transparent 80px);
+  background: var(--sky-low);
 }
 
 .hill {

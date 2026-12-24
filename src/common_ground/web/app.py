@@ -4,7 +4,8 @@ import asyncio
 import logging
 import random
 import traceback
-from typing import Annotated
+from collections.abc import Coroutine
+from typing import Annotated, Any
 
 import httpx
 from fastapi import FastAPI, Request
@@ -34,6 +35,8 @@ _REQUEST_TIMEOUT_S = 10
 _BUILD_TIMEOUT_S = 40
 """The page gives up after 45 seconds. Until then an answer can still say what went wrong."""
 _LONGEST_NAME = 100
+_VISITOR_LEFT = 499
+"""What nginx logs for this. Nobody receives it."""
 
 _log = logging.getLogger(__name__)
 
@@ -91,11 +94,11 @@ def create_app(
         )
 
     @app.post("/api/playlist")
-    async def playlist(wanted: PlaylistRequest) -> PlaylistAnswer:
+    async def playlist(wanted: PlaylistRequest, request: Request) -> PlaylistAnswer:
         try:
             async with asyncio.timeout(_BUILD_TIMEOUT_S):
-                return _to_answer(await build(wanted))
-        except CommonGroundError:
+                return _to_answer(await _while_waiting(request, build(wanted)))
+        except (CommonGroundError, HTTPException):
             raise
         except TimeoutError as error:
             raise ServiceError("Building a playlist took too long.") from error
@@ -109,6 +112,22 @@ def create_app(
     app.add_exception_handler(RequestValidationError, _on_invalid_request)
     app.add_exception_handler(HTTPException, _on_http_error)
     return app
+
+
+async def _while_waiting[T](request: Request, work: Coroutine[Any, Any, T]) -> T:
+    """Stop the work when the visitor leaves, as it would hold up the others."""
+    working = asyncio.create_task(work)
+    # The body is read, so all that can still arrive is that they left.
+    leaving = asyncio.ensure_future(request.receive())
+    try:
+        await asyncio.wait((working, leaving), return_when=asyncio.FIRST_COMPLETED)
+        if working.done():
+            return working.result()
+        raise HTTPException(_VISITOR_LEFT)
+    finally:
+        working.cancel()
+        leaving.cancel()
+        await asyncio.gather(working, leaving, return_exceptions=True)
 
 
 def _to_answer(playlist: models.Playlist) -> PlaylistAnswer:
@@ -156,8 +175,14 @@ async def _on_invalid_request(_: Request, error: Exception) -> JSONResponse:
 
 async def _on_http_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, HTTPException)
-    body = problem("invalid_request", "There is nothing at this address.")
-    return JSONResponse(body, error.status_code, error.headers)
+    match error.status_code:
+        case 400:
+            return _refuse(422, "invalid_request", UNREADABLE)
+        case 405:
+            message = "This address doesn't accept that kind of request."
+        case _:
+            message = "There is nothing at this address."
+    return JSONResponse(problem("invalid_request", message), error.status_code, error.headers)
 
 
 def _refuse(status: int, code: Code, message: str, **details: str) -> JSONResponse:

@@ -11,9 +11,10 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint --deny-warnings src e2e",
+    "lint": "oxlint --deny-warnings src e2e e2e-server",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:server": "playwright test --config playwright.server.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "^5.2.0",

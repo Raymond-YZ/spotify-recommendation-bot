@@ -26,8 +26,13 @@ export interface State {
   notice: Notice | null;
   playlist: Playlist | null;
   request: Request;
-  /** Ids of the tracks shown so far, newest first. */
+  /**
+   * Ids of the tracks in the last two playlists, newest first, for the next one to avoid. The
+   * server treats them all alike, so with older ones it could run out and repeat the last playlist.
+   */
   shownIds: string[];
+  /** The part of `shownIds` that came from the last playlist. */
+  latestIds: string[];
 }
 
 export type Action =
@@ -37,10 +42,9 @@ export type Action =
   | { type: "restarted" }
   | { type: "build started" }
   | { type: "build finished"; playlist: Playlist }
-  | { type: "build failed"; error: PlaylistError }
-  | { type: "sample opened" };
+  | { type: "build failed"; error: PlaylistError };
 
-export type View = "empty" | "waiting" | "loading" | "failed" | "ready";
+export type View = "empty" | "waiting" | "loading" | "ready";
 
 const STARTING_ARTISTS = ["Daft Punk", "Tame Impala", "Gorillaz"];
 const SLOTS = [0, 1, 2, 3, 4];
@@ -54,6 +58,7 @@ export const initialState: State = {
   playlist: null,
   request: { kind: "idle" },
   shownIds: [],
+  latestIds: [],
 };
 
 export function reduce(state: State, action: Action): State {
@@ -65,15 +70,13 @@ export function reduce(state: State, action: Action): State {
     case "removed":
       return removeAt(state, action.index);
     case "restarted":
-      return { ...initialState, shownIds: state.shownIds };
+      return { ...initialState, shownIds: state.shownIds, latestIds: state.latestIds };
     case "build started":
       return { ...state, notice: null, request: { kind: "loading", artists: namesOf(state) } };
     case "build finished":
       return finish(state, action.playlist);
     case "build failed":
       return fail(state, action.error);
-    case "sample opened":
-      return { ...state, notice: null, playlist: SAMPLE_PLAYLIST, request: { kind: "idle" } };
   }
 }
 
@@ -82,10 +85,9 @@ export const namesOf = (state: State) => state.picks.map((pick) => pick.name);
 export const isSample = (state: State) => state.playlist === SAMPLE_PLAYLIST;
 
 export function viewOf(state: State): View {
-  if (state.picks.length === 0) return "empty";
   if (state.request.kind === "loading") return "loading";
   if (state.playlist) return "ready";
-  return state.request.kind === "failed" ? "failed" : "waiting";
+  return state.picks.length === 0 ? "empty" : "waiting";
 }
 
 /** Whether the sentence has changed since the playlist was built. */
@@ -98,9 +100,13 @@ export const isStale = (state: State) =>
 export const isBuildingPicks = (state: State) =>
   state.request.kind === "loading" && sameList(namesOf(state), state.request.artists);
 
-/** The artists that the roads belong to: the sample brings its own. */
-export const roadArtists = (state: State): PickedArtist[] =>
-  viewOf(state) === "ready" && isSample(state) ? toPicks(SAMPLE_PLAYLIST.artists) : state.picks;
+/** The artists that the roads belong to. The playlist's own stand in when the sentence has none. */
+export function roadArtists(state: State): PickedArtist[] {
+  const isPlaylistOnItsOwn = isSample(state) || state.picks.length === 0;
+  return viewOf(state) === "ready" && state.playlist && isPlaylistOnItsOwn
+    ? toPicks(state.playlist.artists)
+    : state.picks;
+}
 
 const sameList = (a: string[], b: string[]) =>
   a.length === b.length && a.every((name, index) => name === b[index]);
@@ -133,10 +139,13 @@ function addDraft(state: State): State {
 function removeAt(state: State, index: number): State {
   const gone = state.picks[index];
   if (!gone) return state;
-  const picks = state.picks.filter((pick) => pick !== gone);
+  const picks = without(state.picks, index);
   if (picks.length === 0) return clear(state, "Add at least one artist to build a playlist.");
   return withChange({ ...state, picks }, `${gone.name} removed.`);
 }
+
+const without = (picks: PickedArtist[], index: number) =>
+  picks.filter((_, other) => other !== index);
 
 const clear = (state: State, text: string): State => ({
   ...state,
@@ -160,13 +169,14 @@ const freeSlot = (picks: PickedArtist[]) =>
 function finish(state: State, playlist: Playlist): State {
   if (state.request.kind !== "loading") return state;
   const newIds = playlist.tracks.map((track) => track.id);
-  const olderIds = state.shownIds.filter((id) => !newIds.includes(id));
+  const olderIds = state.latestIds.filter((id) => !newIds.includes(id));
   return {
     ...state,
     picks: withSpotifyNames(state.picks, state.request.artists, playlist.artists),
     playlist,
     request: { kind: "idle" },
     shownIds: [...newIds, ...olderIds].slice(0, MAX_JUST_SHOWN),
+    latestIds: newIds,
   };
 }
 
@@ -191,23 +201,31 @@ function withSpotifyNames(picks: PickedArtist[], asked: string[], found: string[
 }
 
 function fail(state: State, error: PlaylistError): State {
+  if (error.code !== "artist_not_found" && error.code !== "invalid_request") {
+    const playlist = state.playlist ?? SAMPLE_PLAYLIST;
+    return { ...state, playlist, request: { kind: "failed", error } };
+  }
+  const idle = withError({ ...state, request: { kind: "idle" } }, error.message);
   const missing = state.picks.findIndex(
     (pick) => error.artist !== undefined && isSameName(pick.name, error.artist),
   );
-  if (error.code !== "artist_not_found" || missing < 0) {
-    return { ...state, request: { kind: "failed", error } };
-  }
+  if (missing < 0) return idle;
   // The name goes back in the box, so a spelling mistake can be fixed where it was made.
-  const without = removeAt({ ...state, request: { kind: "idle" } }, missing);
-  return withError({ ...without, draft: state.draft || (error.artist ?? "") }, error.message);
+  return {
+    ...idle,
+    picks: without(state.picks, missing),
+    draft: state.draft || (error.artist ?? ""),
+  };
 }
 
 /** What a screen reader hears when a build starts or ends. */
 export function announcementOf(state: State): string {
-  if (state.request.kind === "failed") return state.request.error.message;
+  if (state.request.kind === "failed") {
+    const { message } = state.request.error;
+    return isSample(state) ? `${message} Here is a sample playlist by invented artists.` : message;
+  }
   if (viewOf(state) === "loading") return "Building your playlist.";
-  if (viewOf(state) !== "ready" || !state.playlist) return "";
-  if (isSample(state)) return "Sample playlist ready. Its artists and tracks are invented.";
+  if (!state.playlist || isSample(state)) return "";
   const { artists, tracks } = state.playlist;
   return `Playlist ready. ${tracks.length} tracks from ${joinNames(artists)}.`;
 }
