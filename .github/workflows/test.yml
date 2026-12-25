@@ -22,5 +22,52 @@ jobs:
       - run: uv run mypy --strict src
       - name: Run the tests with a virtual screen
         run: xvfb-run -a uv run pytest --cov=common_ground --cov-report=term
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked --extra web --managed-python
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run e2e:server
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            worker/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+      - run: npm ci --prefix worker
+      - name: Start the Worker without Spotify keys
+        working-directory: worker
+        run: |
+          npm run dev > dev.log 2>&1 &
+          timeout 180 sh -c 'until curl -so /dev/null http://localhost:8787/; do sleep 1; done'
+      - run: python3 worker/check.py http://localhost:8787
+      - name: Show what the Worker logged
+        if: failure()
+        run: cat worker/dev.log
   package:
     uses: ./.github/workflows/package.yml

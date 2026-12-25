@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "common-ground",
+  "main": "src/main.py",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["python_workers"],
+  "python_modules": {
+    // The page needs neither the desktop app nor caches.
+    "exclude": ["**/*.pyc", "common_ground/desktop/**"]
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "run_worker_first": ["/api/*"],
+    // Answers with 404.html. Without this, every wrong address would start Python.
+    "not_found_handling": "404-page"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PLAYLISTS", "class_name": "PlaylistServer" }]
+  },
+  "exports": {
+    "PlaylistServer": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "ratelimits": [
+    // Requests from one address in 60 seconds.
+    { "name": "VISITOR_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "observability": {
+    "enabled": true,
+    // These would record every visit. Only errors are worth keeping.
+    "logs": { "invocation_logs": false }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "common-ground-worker",
+  "private": true,
+  "scripts": {
+    "sync": "uvx --from workers-py==1.17.10 pywrangler sync --force",
+    "dev": "uvx --from workers-py==1.17.10 pywrangler dev",
+    "deploy": "uvx --from workers-py==1.17.10 pywrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

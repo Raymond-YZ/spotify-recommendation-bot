@@ -27,11 +27,20 @@ _LONGEST_PAUSE = 5
 
 
 class SpotifyClient:
-    """`get_token` is asked before every request, so it can refresh a sign-in that ran out."""
+    """`get_token` is asked before every request, so it can refresh a sign-in that ran out.
 
-    def __init__(self, http: httpx.AsyncClient, get_token: Callable[[], Awaitable[str]]) -> None:
+    `forget_token`, if given, is told which token Spotify refused. Then a new one is tried once.
+    """
+
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        get_token: Callable[[], Awaitable[str]],
+        forget_token: Callable[[str], None] | None = None,
+    ) -> None:
         self._http = http
         self._get_token = get_token
+        self._forget_token = forget_token
 
     async def find_artist(self, name: str) -> Artist:
         answer = await self._search("artist", name)
@@ -108,7 +117,17 @@ class SpotifyClient:
             raise _unreadable() from error
 
     async def _send(self, method: str, path: str, **content: Any) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {await self._get_token()}"}
+        token = await self._get_token()
+        response = await self._send_with(token, method, path, **content)
+        if response.status_code == httpx.codes.UNAUTHORIZED and self._forget_token:
+            self._forget_token(token)
+            response = await self._send_with(await self._get_token(), method, path, **content)
+        return response
+
+    async def _send_with(
+        self, token: str, method: str, path: str, **content: Any
+    ) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token}"}
         try:
             return await self._http.request(method, _API + path, headers=headers, **content)
         except httpx.HTTPError as error:
@@ -134,7 +153,8 @@ def _to_track(item: dict[str, Any], artist: str) -> Track:
         artist=artist,
         url=item["external_urls"]["spotify"],
         duration_ms=item["duration_ms"],
-        cover_url=covers[0]["url"] if covers else None,
+        # Largest first. The second is still sharp at the size a list shows, and loads faster.
+        cover_url=covers[:2][-1]["url"] if covers else None,
     )
 
 

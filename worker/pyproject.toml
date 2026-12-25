@@ -1,0 +1,11 @@
+# What the Cloudflare Worker runs with. pywrangler installs it, and keeps the versions in pylock.toml.
+[project]
+name = "common-ground-worker"
+version = "0"
+requires-python = ">=3.13"
+dependencies = [
+    "common-ground[web]",
+]
+
+[tool.uv.sources]
+common-ground = { path = ".." }

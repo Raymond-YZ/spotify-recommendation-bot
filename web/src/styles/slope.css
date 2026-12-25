@@ -1,0 +1,77 @@
+.slope {
+  position: relative;
+  overflow-x: clip;
+}
+
+.hill-space {
+  position: relative;
+  height: var(--hill);
+  background: var(--sky-low);
+}
+
+.hill {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+.far-hill {
+  fill: var(--far-land);
+}
+
+.near-hill {
+  fill: var(--land);
+}
+
+.home-names li {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -100%);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.home-names span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.roads {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.road {
+  stroke: var(--road);
+}
+
+/* The roads are laid downhill while the visitor waits, about as fast as a build takes. */
+.roads.is-growing {
+  animation: grow 9s cubic-bezier(0.2, 0.6, 0.4, 1) both;
+}
+
+@keyframes grow {
+  from {
+    clip-path: inset(-20px -20px 82%);
+  }
+
+  to {
+    clip-path: inset(-20px);
+  }
+}
+
+.slope-foot {
+  height: 190px;
+}
+
+.night-hill {
+  fill: var(--night);
+}
